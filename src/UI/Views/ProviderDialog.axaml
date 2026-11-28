@@ -54,7 +54,14 @@
                   IsVisible="False" />
       </StackPanel>
     </Grid>
-    <TextBox x:Name="BaseUrlTextBox" Grid.Row="3" Margin="0,8,0,14" Height="32" VerticalContentAlignment="Center" />
+    <StackPanel Grid.Row="3" Margin="0,8,0,14">
+      <TextBox x:Name="BaseUrlTextBox" Height="32" VerticalContentAlignment="Center" />
+      <CheckBox x:Name="ReplaceGeminiSystemPromptCheckBox"
+                Content="替换系统提示词"
+                HorizontalAlignment="Right"
+                Margin="0,6,0,0"
+                IsVisible="{Binding IsChecked, ElementName=UseGeminiNativeCheckBox}" />
+    </StackPanel>
 
     <TextBlock Grid.Row="4" Text="ApiKey" FontWeight="SemiBold" />
     <TextBox x:Name="ApiKeyTextBox" Grid.Row="5" Margin="0,8,0,14" Height="32" VerticalContentAlignment="Center" />

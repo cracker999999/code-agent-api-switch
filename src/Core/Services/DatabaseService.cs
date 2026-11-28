@@ -195,7 +195,7 @@ SELECT last_insert_rowid();";
 
             using var command = connection.CreateCommand();
             command.CommandText = @"
-SELECT Id, ToolType, Name, BaseUrl, ApiKey, IsActive, SortOrder, TestStatus, TestModel, Remark, UseChatCompletions, UseGeminiNative
+SELECT Id, ToolType, Name, BaseUrl, ApiKey, IsActive, SortOrder, TestStatus, TestModel, Remark, UseChatCompletions, UseGeminiNative, ReplaceGeminiSystemPrompt
 FROM Providers
 WHERE ToolType = $toolType
 ORDER BY SortOrder ASC, Id ASC;";
@@ -214,6 +214,7 @@ ORDER BY SortOrder ASC, Id ASC;";
                     ApiKey = reader.GetString(4),
                     UseChatCompletions = reader.GetInt32(10) == 1,
                     UseGeminiNative = reader.GetInt32(11) == 1,
+                    ReplaceGeminiSystemPrompt = reader.GetInt32(12) == 1,
                     IsActive = reader.GetInt32(5) == 1,
                     SortOrder = reader.GetInt32(6),
                     TestStatus = reader.GetInt32(7),
@@ -235,8 +236,8 @@ ORDER BY SortOrder ASC, Id ASC;";
 
             using var command = connection.CreateCommand();
             command.CommandText = @"
-INSERT INTO Providers (ToolType, Name, BaseUrl, ApiKey, IsActive, SortOrder, TestStatus, TestModel, Remark, UseChatCompletions, UseGeminiNative)
-VALUES ($toolType, $name, $baseUrl, $apiKey, $isActive, $sortOrder, $testStatus, $testModel, $remark, $useChatCompletions, $useGeminiNative);
+INSERT INTO Providers (ToolType, Name, BaseUrl, ApiKey, IsActive, SortOrder, TestStatus, TestModel, Remark, UseChatCompletions, UseGeminiNative, ReplaceGeminiSystemPrompt)
+VALUES ($toolType, $name, $baseUrl, $apiKey, $isActive, $sortOrder, $testStatus, $testModel, $remark, $useChatCompletions, $useGeminiNative, $replaceGeminiSystemPrompt);
 SELECT last_insert_rowid();";
             command.Parameters.AddWithValue("$toolType", provider.ToolType);
             command.Parameters.AddWithValue("$name", provider.Name);
@@ -249,6 +250,7 @@ SELECT last_insert_rowid();";
             command.Parameters.AddWithValue("$remark", provider.Remark);
             command.Parameters.AddWithValue("$useChatCompletions", provider.UseChatCompletions ? 1 : 0);
             command.Parameters.AddWithValue("$useGeminiNative", provider.UseGeminiNative ? 1 : 0);
+            command.Parameters.AddWithValue("$replaceGeminiSystemPrompt", provider.ReplaceGeminiSystemPrompt ? 1 : 0);
 
             var insertedId = command.ExecuteScalar();
             return Convert.ToInt32(insertedId);
@@ -273,7 +275,8 @@ SET Name = $name,
     TestModel = $testModel,
     Remark = $remark,
     UseChatCompletions = $useChatCompletions,
-    UseGeminiNative = $useGeminiNative
+    UseGeminiNative = $useGeminiNative,
+    ReplaceGeminiSystemPrompt = $replaceGeminiSystemPrompt
 WHERE Id = $id;";
             command.Parameters.AddWithValue("$id", provider.Id);
             command.Parameters.AddWithValue("$name", provider.Name);
@@ -285,6 +288,7 @@ WHERE Id = $id;";
             command.Parameters.AddWithValue("$remark", provider.Remark);
             command.Parameters.AddWithValue("$useChatCompletions", provider.UseChatCompletions ? 1 : 0);
             command.Parameters.AddWithValue("$useGeminiNative", provider.UseGeminiNative ? 1 : 0);
+            command.Parameters.AddWithValue("$replaceGeminiSystemPrompt", provider.ReplaceGeminiSystemPrompt ? 1 : 0);
             command.ExecuteNonQuery();
         }
     }
@@ -463,6 +467,10 @@ WHERE Id = $id AND ToolType = $toolType;";
             connection,
             "UseGeminiNative",
             "ALTER TABLE Providers ADD COLUMN UseGeminiNative INTEGER NOT NULL DEFAULT 0;");
+        EnsureProviderColumn(
+            connection,
+            "ReplaceGeminiSystemPrompt",
+            "ALTER TABLE Providers ADD COLUMN ReplaceGeminiSystemPrompt INTEGER NOT NULL DEFAULT 0;");
     }
 
     private static void EnsureProviderColumn(SqliteConnection connection, string columnName, string alterSql)

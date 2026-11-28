@@ -10,6 +10,8 @@ public class ProviderClipboardData
 
     public bool UseGeminiNative { get; set; }
 
+    public bool ReplaceGeminiSystemPrompt { get; set; }
+
     public string ApiKey { get; set; } = string.Empty;
 
     public string TestModel { get; set; } = string.Empty;

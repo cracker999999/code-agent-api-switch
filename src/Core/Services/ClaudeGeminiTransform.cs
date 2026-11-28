@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using static APISwitch.Services.ChatProxyTransport;
 using static APISwitch.Services.ClaudeChatTransform;
 
@@ -7,7 +8,7 @@ namespace APISwitch.Services;
 internal static class ClaudeGeminiTransform
 {
     internal static ClaudeChatRequest ToGenerateContent(
-        JsonObject body, GeminiToolCallStore? toolCalls = null, string scope = "")
+        JsonObject body, GeminiToolCallStore? toolCalls = null, string scope = "", bool replaceSystemPrompt = false)
     {
         var model = GeminiNativeApi.NormalizeModel(RequireString(body, "model", "Claude 请求缺少 model"));
         if (string.IsNullOrWhiteSpace(model) || model.Contains('/') || model.Contains('\\'))
@@ -17,7 +18,7 @@ internal static class ClaudeGeminiTransform
 
         var result = new JsonObject();
         var system = new JsonArray();
-        var systemText = ReadTextContent(body["system"]);
+        var systemText = ReadSystemText(body["system"], replaceSystemPrompt);
         if (!string.IsNullOrEmpty(systemText))
             system.Add(new JsonObject { ["text"] = systemText });
         var contents = new JsonArray();
@@ -29,7 +30,10 @@ internal static class ClaudeGeminiTransform
             var role = RequireString(source, "role", "Claude 消息缺少 role");
             if (role == "system" && contents.Count == 0)
             {
-                system.Add(new JsonObject { ["text"] = ReadTextContent(source["content"]) });
+                var text = ReadSystemText(source["content"], replaceSystemPrompt);
+                // 版本声明整块被移除时，不向 Gemini 发送空的系统指令。
+                if (!replaceSystemPrompt || !string.IsNullOrEmpty(text))
+                    system.Add(new JsonObject { ["text"] = text });
                 continue;
             }
             if (role is not ("user" or "assistant" or "system"))
@@ -109,6 +113,39 @@ internal static class ClaudeGeminiTransform
             result["toolConfig"] = new JsonObject { ["functionCallingConfig"] = config };
         }
         return new ClaudeChatRequest(result, body["stream"]?.GetValue<bool>() == true, model);
+    }
+
+    private static string ReadSystemText(JsonNode? content, bool replaceSystemPrompt)
+    {
+        if (!replaceSystemPrompt)
+            return ReadTextContent(content);
+        if (content is JsonArray blocks)
+        {
+            // 先逐块替换再拼接，避免按整行匹配时误删下一块的指令。
+            return string.Concat(blocks.OfType<JsonObject>().Select(block =>
+                GetString(block, "type") == "text"
+                    ? ReplaceSystemText(GetString(block, "text"))
+                    : ReadTextContent(block)));
+        }
+        return content is JsonValue value && value.TryGetValue<string>(out var text)
+            ? ReplaceSystemText(text) : ReadTextContent(content);
+    }
+
+    private static string ReplaceSystemText(string text)
+    {
+        // 固定句式使用非回溯匹配，长系统提示词也不会触发灾难性回溯。
+        const RegexOptions options = RegexOptions.CultureInvariant | RegexOptions.NonBacktracking;
+        text = Regex.Replace(text,
+            @"(?m)^You are (?:Claude Code\b[^\r\n]*|a Claude agent\b[^\r\n]*|an AI agent powered by DeepSeek Harness\.)",
+            "You are an interactive CLI coding agent.", options);
+        text = Regex.Replace(text, @"(?i)Claude Agent SDK|Claude Code", "Coding Agent", options);
+        text = Regex.Replace(text,
+            @"(?i)You are an interactive agent that helps users with software engineering tasks\.",
+            "You are a coding assistant. You help users complete engineering work.", options);
+        text = Regex.Replace(text,
+            @"(?i)Dual-use security tools\s+\([^\r\n)]*\)\s+require clear authorization context[^\r\n.]*\.",
+            "Only assist with security testing when the user has clearly described a legitimate purpose.", options);
+        return Regex.Replace(text, @"(?m)^This iteration of Claude is Claude [^\r\n]+(?:\r?\n|$)", "", options);
     }
 
     private static JsonArray ConvertContent(JsonNode? content, string role, string model,

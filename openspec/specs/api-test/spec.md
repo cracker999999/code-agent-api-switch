@@ -33,6 +33,7 @@ TBD - created by archiving change test-model. Update Purpose after archive.
 - **WHEN** 用户测试一个 ToolType=1 且 UseGeminiNative=true 的供应商
 - **THEN** 系统使用相同的 Gemini 请求转换与 x-goog-api-key 鉴权，发送 streamGenerateContent 请求
 - **AND** 测试模型使用供应商 TestModel 或原有全局默认值，接受流式或 JSON 响应并报告上游错误
+- **AND** 根据供应商的 ReplaceGeminiSystemPrompt 选择执行系统提示词替换，与实际代理一致；未开启时保留原提示词
 
 #### Scenario: Gemini 拒绝或未完成
 - **WHEN** Gemini 返回拒绝、无效 JSON 响应或没有 finishReason 的提前结束流

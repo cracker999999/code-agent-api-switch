@@ -14,6 +14,8 @@ public class Provider
 
     public bool UseGeminiNative { get; set; }
 
+    public bool ReplaceGeminiSystemPrompt { get; set; }
+
     public bool UsesProxy => UseChatCompletions || (ToolType == 1 && UseGeminiNative);
 
     public string AdapterDisplay => ToolType == 1 && UseGeminiNative ? "Gemini 适配" : "Chat 适配";

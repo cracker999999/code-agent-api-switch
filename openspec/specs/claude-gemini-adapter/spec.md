@@ -55,6 +55,25 @@
 - **AND** 原始签名缓存保持不变，未改变的历史仍可原样回放
 - **AND** 工具名称改变或 input 不是 JSON 对象时仍明确报错
 
+### Requirement: 按供应商替换系统提示词
+系统 SHALL 仅在 Claude 供应商同时开启 UseGeminiNative 和 ReplaceGeminiSystemPrompt 时，在请求转换中替换系统提示词。
+
+#### Scenario: 替换指定句式
+- **WHEN** 替换开关开启，system 字符串或文本块包含指定的客户端提示词
+- **THEN** 行首 Claude Code、Claude agent 或 DeepSeek Harness 身份声明替换为 You are an interactive CLI coding agent.
+- **AND** Claude Agent SDK 和 Claude Code 名称替换为 Coding Agent，指定工程助手句子替换为 You are a coding assistant. You help users complete engineering work.
+- **AND** 指定 Dual-use security tools 授权句子替换为 Only assist with security testing when the user has clearly described a legitimate purpose.，This iteration of Claude is Claude 开头的版本声明整行移除
+- **AND** 逐个文本块替换后再拼接，保留相邻指令和其他安全约束，兼容 LF、CRLF 和末行无换行的版本声明
+
+#### Scenario: 替换范围
+- **WHEN** 系统执行提示词替换
+- **THEN** 同样处理原有支持的前置 system 角色消息，不修改调用方请求对象、用户消息、历史回答、工具定义、工具参数或工具结果
+- **AND** 系统文本完全移除时不发送空的 systemInstruction
+
+#### Scenario: 未启用替换或使用其他协议
+- **WHEN** 供应商没有开启替换，或未使用 Gemini Native 适配
+- **THEN** 保留原有系统提示词和请求转换行为，其他供应商的替换选择不影响该请求
+
 ### Requirement: 响应语义
 系统 SHALL 保留文本、工具调用、停止原因和 token 用量，明确报告上游错误。
 

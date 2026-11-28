@@ -88,6 +88,11 @@ TBD - created by archiving change apiswitch-desktop-app. Update Purpose after ar
 - **WHEN** 应用启动时存在已激活的 Gemini Native Claude 供应商
 - **THEN** 系统自动启动本地 Claude 代理并恢复该供应商
 
+#### Scenario: 编辑系统提示词替换开关
+- **WHEN** 用户保存供应商的 ReplaceGeminiSystemPrompt 变化
+- **THEN** 清除该供应商的旧测试状态
+- **AND** 若供应商已激活，立即更新本地代理使用的供应商设置
+
 ### Requirement: 新增按钮
 主窗口右上角 SHALL 显示 `+` 按钮，点击弹出新增供应商对话框。
 

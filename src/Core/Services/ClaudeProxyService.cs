@@ -70,7 +70,8 @@ public sealed class ClaudeProxyService : IDisposable
                 var requestBody = JsonNode.Parse(document.RootElement.GetRawText())!.AsObject();
                 geminiScope = GeminiNativeApi.Scope(provider, ChatProxyTransport.GetString(requestBody, "model"));
                 transformed = provider.UseGeminiNative
-                    ? ClaudeGeminiTransform.ToGenerateContent(requestBody, _geminiToolCalls, geminiScope)
+                    ? ClaudeGeminiTransform.ToGenerateContent(requestBody, _geminiToolCalls, geminiScope,
+                        replaceSystemPrompt: provider.ReplaceGeminiSystemPrompt)
                     : ClaudeChatTransform.ToChatCompletions(requestBody);
             }
             catch (InvalidOperationException ex)

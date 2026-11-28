@@ -120,7 +120,8 @@ public class ApiTestService
         {
             try
             {
-                var transformed = ClaudeGeminiTransform.ToGenerateContent(JsonNode.Parse(body)!.AsObject());
+                var transformed = ClaudeGeminiTransform.ToGenerateContent(JsonNode.Parse(body)!.AsObject(),
+                    replaceSystemPrompt: provider.ReplaceGeminiSystemPrompt);
                 using var geminiRequest = GeminiNativeApi.CreateRequest(provider, transformed);
                 return await SendAndReadFirstChunkAsync(geminiRequest, allowJsonResponse: true, waitForGeminiTerminalEvent: true);
             }

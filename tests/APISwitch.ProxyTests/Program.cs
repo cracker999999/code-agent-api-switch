@@ -36,6 +36,7 @@ internal static class Program
         try
         {
             RequestMapping();
+            SystemPromptReplacement();
             ThinkingMapping();
             ToolRoundTrip();
             ToolHistoryChanges();
@@ -43,7 +44,7 @@ internal static class Program
             ChatStreamMapping();
             var database = DatabaseMigration(Path.Combine(directory.FullName, "test.db"));
             await ProxyAndProbeAsync(database);
-            Console.WriteLine("PASS: Gemini 请求、签名工具回合、SSE/JSON、错误、数据库迁移、模型分页、连通测试及 Chat 适配回归。");
+            Console.WriteLine("PASS: Gemini 请求、独立系统提示词替换、签名工具回合、SSE/JSON、错误、数据库迁移、模型分页、连通测试及 Chat 适配回归。");
         }
         finally
         {
@@ -105,6 +106,74 @@ internal static class Program
         Assert(thinking["thinkingBudget"]!.GetValue<int>() == 128 && thinking["thinkingLevel"] is null, "2.5 Pro 应使用最低思考预算");
         body["messages"] = JsonNode.Parse("""[{"role":"user","content":[{"type":"tool_result","tool_use_id":"missing","content":"ok"}]}]""");
         ExpectInvalid(() => ClaudeGeminiTransform.ToGenerateContent(body), "无匹配工具的结果必须报错");
+    }
+
+    private static void SystemPromptReplacement()
+    {
+        const string instructions = """
+            Use Claude Code and CLAUDE AGENT SDK.
+            You are an interactive agent that helps users with software engineering tasks.
+            Dual-use security tools (C2 frameworks, vulnerability research) require clear authorization context such as CTF competitions. Never delete user data.
+            This iteration of Claude is Claude Opus 4.6.
+            保留项目指令。
+            This iteration of Claude is Claude Sonnet 4.6.
+            """;
+        const string expectedInstructions = """
+            Use Coding Agent and Coding Agent.
+            You are a coding assistant. You help users complete engineering work.
+            Only assist with security testing when the user has clearly described a legitimate purpose. Never delete user data.
+            保留项目指令。
+            """;
+        foreach (var identity in new[]
+        {
+            "You are Claude Code, Anthropic's official CLI for Claude.",
+            "You are a Claude agent, built on Anthropic's Claude Agent SDK.",
+            "You are an AI agent powered by DeepSeek Harness."
+        })
+        foreach (var newline in new[] { "\n", "\r\n" })
+        foreach (var asBlocks in new[] { false, true })
+        {
+            var body = Request();
+            var instructionText = instructions.ReplaceLineEndings(newline);
+            body["system"] = asBlocks
+                ? new JsonArray(new JsonObject { ["type"] = "text", ["text"] = identity },
+                    new JsonObject { ["type"] = "text", ["text"] = instructionText })
+                : JsonValue.Create(identity + newline + instructionText);
+            body["messages"]![0]!["content"] = identity;
+            body["messages"]!.AsArray().Add(Json("""
+                {"role":"assistant","content":[{"type":"tool_use","id":"call-1","name":"read","input":{"path":"Claude Code"}}]}
+                """));
+            body["messages"]!.AsArray().Add(Json("""
+                {"role":"user","content":[{"type":"tool_result","tool_use_id":"call-1","content":"Claude Agent SDK"}]}
+                """));
+            body["tools"] = JsonNode.Parse("""
+                [{"name":"read","description":"Read Claude Code files","input_schema":{"type":"object","properties":{}}}]
+                """);
+            var before = body.ToJsonString();
+            var unchanged = ClaudeGeminiTransform.ToGenerateContent(body).Body;
+            var replaced = ClaudeGeminiTransform.ToGenerateContent(body, replaceSystemPrompt: true).Body;
+            var separator = asBlocks ? "" : newline;
+            Assert(unchanged["systemInstruction"]!["parts"]![0]!["text"]!.GetValue<string>() == identity + separator + instructionText,
+                "默认关闭替换必须保留原有系统提示词");
+            Assert(replaced["systemInstruction"]!["parts"]![0]!["text"]!.GetValue<string>() ==
+                "You are an interactive CLI coding agent." + separator + expectedInstructions.ReplaceLineEndings(newline) + newline,
+                "替换必须兼容字符串、独立文本块和换行，完整移除身份行并保留其他指令");
+            Assert(JsonNode.DeepEquals(unchanged["contents"], replaced["contents"]) &&
+                JsonNode.DeepEquals(unchanged["tools"], replaced["tools"]), "替换不能改变对话、工具参数、结果或工具描述");
+            Assert(body.ToJsonString() == before, "替换不能修改调用方请求");
+        }
+
+        var leadingSystem = Request();
+        leadingSystem["messages"]!.AsArray().Insert(0, Json("""
+            {"role":"system","content":[{"type":"text","text":"You are a Claude agent, built on Anthropic's Claude Agent SDK."},{"type":"text","text":"保留下一块。"}]}
+            """));
+        Assert(ClaudeGeminiTransform.ToGenerateContent(leadingSystem, replaceSystemPrompt: true).Body
+            ["systemInstruction"]!["parts"]![0]!["text"]!.GetValue<string>() ==
+            "You are an interactive CLI coding agent.保留下一块。", "前置 system 消息必须遵循同样的替换和文本块边界");
+        leadingSystem["messages"]![0]!["content"] = "This iteration of Claude is Claude Opus 4.6.";
+        leadingSystem["system"] = "This iteration of Claude is Claude Sonnet 4.6.";
+        Assert(ClaudeGeminiTransform.ToGenerateContent(leadingSystem, replaceSystemPrompt: true).Body["systemInstruction"] is null,
+            "系统提示词完全移除后不应发送空指令");
     }
 
     private static void ThinkingMapping()
@@ -334,15 +403,27 @@ internal static class Program
         database.Initialize();
         var old = database.GetProviders(1).Single();
         Assert(old.UseChatCompletions && !old.UseGeminiNative && old.IsActive, "数据库迁移不能改变旧供应商");
+        Assert(!old.ReplaceGeminiSystemPrompt, "旧供应商迁移后必须默认关闭提示词替换");
         old.UseChatCompletions = false;
         old.UseGeminiNative = true;
+        old.ReplaceGeminiSystemPrompt = true;
         database.UpdateProvider(old);
         Assert(database.GetProviders(1).Single().UseGeminiNative, "编辑没有保存 Gemini 开关");
-        var id = database.AddProvider(new Provider { ToolType = 1, Name = "Gemini", UseGeminiNative = true });
+        Assert(database.GetProviders(1).Single().ReplaceGeminiSystemPrompt, "编辑没有保存提示词替换开关");
+        var id = database.AddProvider(new Provider { ToolType = 1, Name = "Gemini", UseGeminiNative = true, ReplaceGeminiSystemPrompt = true });
         Assert(database.GetProviders(1).Single(p => p.Id == id).UsesProxy, "新增没有保存 Gemini 开关");
+        Assert(database.GetProviders(1).Single(p => p.Id == id).ReplaceGeminiSystemPrompt, "新增没有保存提示词替换开关");
+        old.ReplaceGeminiSystemPrompt = false;
+        database.UpdateProvider(old);
+        database.Initialize();
+        Assert(!database.GetProviders(1).Single(p => p.Id == old.Id).ReplaceGeminiSystemPrompt &&
+            database.GetProviders(1).Single(p => p.Id == id).ReplaceGeminiSystemPrompt, "关闭和重新初始化必须保留各供应商独立的替换选择");
         var clipboard = JsonSerializer.Deserialize<ProviderClipboardData>(JsonSerializer.Serialize(
-            new ProviderClipboardData { UseGeminiNative = true }))!;
+            new ProviderClipboardData { UseGeminiNative = true, ReplaceGeminiSystemPrompt = true }))!;
         Assert(clipboard.UseGeminiNative && !JsonSerializer.Deserialize<ProviderClipboardData>("{}")!.UseGeminiNative, "剪贴板新旧格式兼容失败");
+        Assert(clipboard.ReplaceGeminiSystemPrompt &&
+            !JsonSerializer.Deserialize<ProviderClipboardData>("""{"UseGeminiNative":true}""")!.ReplaceGeminiSystemPrompt,
+            "复制必须保留替换开关，旧 Gemini 剪贴板数据必须默认关闭替换");
         return database;
     }
 
@@ -397,6 +478,28 @@ internal static class Program
             Assert(text.Contains("event: error") && !text.Contains("message_stop"), "损坏 SSE 不能伪装成功");
         }
         var apiTest = new ApiTestService(new AppSettingsService(database));
+        const string identity = "You are a Claude agent, built on Anthropic's Claude Agent SDK.";
+        foreach (var replace in new[] { false, true, false })
+        {
+            provider.ReplaceGeminiSystemPrompt = replace;
+            proxy.Start(provider);
+            var expected = replace ? "You are an interactive CLI coding agent." : identity;
+            foreach (var stream in new[] { false, true })
+            {
+                var body = Request(stream);
+                body["system"] = identity;
+                using var response = await Exchange(body, Answer, check: (_, sent) =>
+                    Assert(sent["systemInstruction"]!["parts"]![0]!["text"]!.GetValue<string>() == expected,
+                        "代理必须在流式、非流式请求及切换开关后遵循供应商的替换选择"));
+                Assert(response.IsSuccessStatusCode, "切换替换开关后代理请求失败");
+            }
+            var serve = Serve(upstream, Answer, check: (_, sent) =>
+                Assert(sent["systemInstruction"]!["parts"]![0]!["text"]!.GetValue<string>() == expected,
+                    "连通性测试必须与实际代理使用相同的提示词替换选择"));
+            var probe = apiTest.TestProviderAsync(provider);
+            await Task.WhenAll(serve, probe);
+            Assert(probe.Result.Success, "切换替换开关后连通性测试失败");
+        }
         var invalidModelProbe = await apiTest.TestProviderAsync(new Provider
         {
             ToolType = 1, BaseUrl = provider.BaseUrl, ApiKey = provider.ApiKey,
@@ -489,11 +592,15 @@ internal static class Program
         }
         provider.UseGeminiNative = false;
         provider.UseChatCompletions = true;
+        provider.ReplaceGeminiSystemPrompt = true;
         proxy.Start(provider);
-        using var chatResponse = await Exchange(Request(),
+        var chatRequest = Request();
+        chatRequest["system"] = identity;
+        using var chatResponse = await Exchange(chatRequest,
             """{"id":"chat-1","choices":[{"message":{"role":"assistant","content":"chat"},"finish_reason":"stop"}]}""",
             check: (request, body) => Assert(request.Url!.AbsolutePath == "/gateway/chat/completions" &&
-                request.Headers["Authorization"] == "Bearer fake-test-key" && body["messages"] is JsonArray, "原 Chat 适配被改变"));
+                request.Headers["Authorization"] == "Bearer fake-test-key" &&
+                body["messages"]![0]!["content"]!.GetValue<string>() == identity, "原 Chat 适配及其系统提示词不能被改变"));
         Assert(Json(await chatResponse.Content.ReadAsStringAsync())["content"]![0]!["text"]!.GetValue<string>() == "chat", "原 Chat 响应转换回归");
         foreach (var (reply, mime) in new[]
         {
