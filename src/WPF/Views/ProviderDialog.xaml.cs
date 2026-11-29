@@ -18,7 +18,7 @@ public partial class ProviderDialog : Window
 
     public Provider Provider { get; }
 
-    private bool IsGeminiNativeSelected => Provider.ToolType == 1 && UseGeminiNativeCheckBox.IsChecked == true;
+    private bool IsGeminiNativeSelected => Provider.ToolType is 0 or 1 && UseGeminiNativeCheckBox.IsChecked == true;
 
     private bool ShouldReplaceGeminiSystemPrompt => IsGeminiNativeSelected && ReplaceGeminiSystemPromptCheckBox.IsChecked == true;
 
@@ -34,7 +34,7 @@ public partial class ProviderDialog : Window
             IsActive = false
         };
         UseChatCompletionsCheckBox.Visibility = toolType is 0 or 1 ? Visibility.Visible : Visibility.Collapsed;
-        UseGeminiNativeCheckBox.Visibility = toolType == 1 ? Visibility.Visible : Visibility.Collapsed;
+        UseGeminiNativeCheckBox.Visibility = toolType is 0 or 1 ? Visibility.Visible : Visibility.Collapsed;
         Title = toolType switch
         {
             0 => "新增供应商（Codex）",
@@ -77,7 +77,7 @@ public partial class ProviderDialog : Window
             ReplaceGeminiSystemPrompt = provider.ReplaceGeminiSystemPrompt
         };
         UseChatCompletionsCheckBox.Visibility = Provider.ToolType is 0 or 1 ? Visibility.Visible : Visibility.Collapsed;
-        UseGeminiNativeCheckBox.Visibility = Provider.ToolType == 1 ? Visibility.Visible : Visibility.Collapsed;
+        UseGeminiNativeCheckBox.Visibility = Provider.ToolType is 0 or 1 ? Visibility.Visible : Visibility.Collapsed;
         Title = "编辑供应商";
 
         NameTextBox.Text = Provider.Name;
@@ -206,13 +206,13 @@ public partial class ProviderDialog : Window
         TestModelTextBox.Text = payload.Provider.TestModel ?? string.Empty;
         RemarkTextBox.Text = payload.Provider.Remark ?? string.Empty;
         UseChatCompletionsCheckBox.IsChecked = payload.Provider.UseChatCompletions;
-        UseGeminiNativeCheckBox.IsChecked = Provider.ToolType == 1 && payload.Provider.UseGeminiNative;
+        UseGeminiNativeCheckBox.IsChecked = Provider.ToolType is 0 or 1 && payload.Provider.UseGeminiNative;
         ReplaceGeminiSystemPromptCheckBox.IsChecked = IsGeminiNativeSelected && payload.Provider.ReplaceGeminiSystemPrompt;
     }
 
     private void AdapterCheckBox_Checked(object sender, RoutedEventArgs e)
     {
-        // 两种上游协议互斥，切换时沿用同一个本地 Claude 代理。
+        // 两种上游协议互斥，切换时沿用当前工具的本地代理。
         if (sender == UseGeminiNativeCheckBox && UseGeminiNativeCheckBox.IsChecked == true)
             UseChatCompletionsCheckBox.IsChecked = false;
         else if (sender == UseChatCompletionsCheckBox && UseChatCompletionsCheckBox.IsChecked == true)

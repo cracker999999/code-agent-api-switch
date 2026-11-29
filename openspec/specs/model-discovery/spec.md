@@ -5,7 +5,7 @@ TBD - created by archiving change provider-dialog-model-list. Update Purpose aft
 ## Requirements
 
 ### Requirement: Gemini Native 模型列表
-系统 SHALL 为启用 Gemini Native 的 Claude 供应商使用原生 models 接口和 x-goog-api-key 鉴权。
+系统 SHALL 为启用 Gemini Native 的 Codex 和 Claude 供应商使用原生 models 接口和 x-goog-api-key 鉴权。
 
 #### Scenario: 原生分页模型列表
 - **WHEN** Gemini models 接口返回 models 数组和 nextPageToken

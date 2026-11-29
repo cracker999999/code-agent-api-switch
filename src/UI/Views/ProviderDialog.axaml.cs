@@ -20,7 +20,7 @@ public partial class ProviderDialog : Window
 
     private readonly Provider _provider;
 
-    private bool IsGeminiNativeSelected => _provider.ToolType == 1 && UseGeminiNativeCheckBox.IsChecked == true;
+    private bool IsGeminiNativeSelected => _provider.ToolType is 0 or 1 && UseGeminiNativeCheckBox.IsChecked == true;
 
     private bool ShouldReplaceGeminiSystemPrompt => IsGeminiNativeSelected && ReplaceGeminiSystemPromptCheckBox.IsChecked == true;
 
@@ -37,7 +37,7 @@ public partial class ProviderDialog : Window
             IsActive = false
         };
         UseChatCompletionsCheckBox.IsVisible = toolType is 0 or 1;
-        UseGeminiNativeCheckBox.IsVisible = toolType == 1;
+        UseGeminiNativeCheckBox.IsVisible = toolType is 0 or 1;
 
         Title = toolType switch
         {
@@ -81,7 +81,7 @@ public partial class ProviderDialog : Window
             ReplaceGeminiSystemPrompt = provider.ReplaceGeminiSystemPrompt
         };
         UseChatCompletionsCheckBox.IsVisible = _provider.ToolType is 0 or 1;
-        UseGeminiNativeCheckBox.IsVisible = _provider.ToolType == 1;
+        UseGeminiNativeCheckBox.IsVisible = _provider.ToolType is 0 or 1;
 
         Title = "编辑供应商";
 
@@ -204,13 +204,13 @@ public partial class ProviderDialog : Window
         TestModelTextBox.Text = payload.Provider.TestModel ?? string.Empty;
         RemarkTextBox.Text = payload.Provider.Remark ?? string.Empty;
         UseChatCompletionsCheckBox.IsChecked = payload.Provider.UseChatCompletions;
-        UseGeminiNativeCheckBox.IsChecked = _provider.ToolType == 1 && payload.Provider.UseGeminiNative;
+        UseGeminiNativeCheckBox.IsChecked = _provider.ToolType is 0 or 1 && payload.Provider.UseGeminiNative;
         ReplaceGeminiSystemPromptCheckBox.IsChecked = IsGeminiNativeSelected && payload.Provider.ReplaceGeminiSystemPrompt;
     }
 
     private void AdapterCheckBox_Checked(object? sender, RoutedEventArgs e)
     {
-        // 两种上游协议互斥，切换时沿用同一个本地 Claude 代理。
+        // 两种上游协议互斥，切换时沿用当前工具的本地代理。
         if (sender == UseGeminiNativeCheckBox && UseGeminiNativeCheckBox.IsChecked == true)
             UseChatCompletionsCheckBox.IsChecked = false;
         else if (sender == UseChatCompletionsCheckBox && UseChatCompletionsCheckBox.IsChecked == true)

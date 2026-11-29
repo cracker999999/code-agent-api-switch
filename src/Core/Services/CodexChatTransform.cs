@@ -518,7 +518,7 @@ internal static class CodexChatTransform
         };
     }
 
-    private static JsonObject? ToolCallToResponse(JsonObject call, int index, string? reasoning, CodexToolContext context, bool legacy = false)
+    internal static JsonObject? ToolCallToResponse(JsonObject call, int index, string? reasoning, CodexToolContext context, bool legacy = false)
     {
         var function = legacy ? call : call["function"] as JsonObject;
         var name = GetString(function, "name");

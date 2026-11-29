@@ -50,7 +50,7 @@ public partial class App : Application
             var appSettingsService = new AppSettingsService(databaseService);
             _codexProxyService = new CodexProxyService();
             _claudeProxyService = new ClaudeProxyService();
-            var activeCodexProvider = databaseService.GetProviders(0).FirstOrDefault(provider => provider.IsActive && provider.UseChatCompletions);
+            var activeCodexProvider = databaseService.GetProviders(0).FirstOrDefault(provider => provider.IsActive && provider.UsesProxy);
             if (activeCodexProvider is not null)
             {
                 _codexProxyService.Start(activeCodexProvider);

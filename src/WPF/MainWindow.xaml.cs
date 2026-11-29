@@ -356,7 +356,7 @@ public partial class MainWindow : Window
 
     private void ApplyProviderConfig(Provider provider)
     {
-        if (provider.ToolType == 0 && provider.UseChatCompletions)
+        if (provider.ToolType == 0 && provider.UsesProxy)
         {
             _codexProxyService.Start(provider);
             try

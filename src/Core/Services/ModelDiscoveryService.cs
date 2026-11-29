@@ -74,7 +74,7 @@ public class ModelDiscoveryService
         try
         {
             // 地址错误也属于单个供应商的失败，不能中断整批查询。
-            var isGemini = provider.ToolType == 1 && provider.UseGeminiNative;
+            var isGemini = provider.ToolType is 0 or 1 && provider.UseGeminiNative;
             using var client = new HttpClient
             {
                 Timeout = Timeout

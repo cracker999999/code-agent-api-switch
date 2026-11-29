@@ -5,20 +5,27 @@ using APISwitch.Models;
 
 namespace APISwitch.Services;
 
-/// Local Responses -> Chat Completions bridge for Codex providers that expose only /chat/completions.
+/// Local Responses bridge for Codex providers using Chat Completions or Gemini Native.
 public sealed class CodexProxyService : IDisposable
 {
     public const string LocalBaseUrl = "http://127.0.0.1:24821";
 
     private readonly ProxyHost _host;
+    private readonly GeminiToolCallStore _geminiToolCalls = new();
 
-    public CodexProxyService()
+    public CodexProxyService() : this(LocalBaseUrl)
     {
-        _host = new ProxyHost(LocalBaseUrl, 0, "Codex", HandleRequestAsync);
+    }
+
+    internal CodexProxyService(string localBaseUrl)
+    {
+        _host = new ProxyHost(localBaseUrl, 0, "Codex", HandleRequestAsync);
     }
 
     public void Start(Provider provider)
     {
+        if (provider.UseGeminiNative && provider.UseChatCompletions)
+            throw new InvalidOperationException("Gemini Native 和 Chat Completions 适配不能同时启用");
         _host.Start(provider);
     }
 
@@ -57,6 +64,11 @@ public sealed class CodexProxyService : IDisposable
             }
 
             var requestBody = JsonNode.Parse(document.RootElement.GetRawText())!.AsObject();
+            if (provider.UseGeminiNative)
+            {
+                await HandleGeminiAsync(context.Response, provider, requestBody);
+                return;
+            }
             var transformed = CodexChatTransform.ToChatCompletions(requestBody);
             using var upstreamResponse = await ChatProxyTransport.SendAsync(
                 _host.HttpClient,
@@ -112,6 +124,65 @@ public sealed class CodexProxyService : IDisposable
         {
             context.Response.Close();
         }
+    }
+
+    private async Task HandleGeminiAsync(HttpListenerResponse response, Provider provider, JsonObject body)
+    {
+        var scope = GeminiNativeApi.Scope(provider, ChatProxyTransport.GetString(body, "model"));
+        ClaudeChatRequest transformed;
+        CodexToolContext tools;
+        HttpRequestMessage request;
+        try
+        {
+            (transformed, tools) = CodexGeminiTransform.ToGenerateContent(body, _geminiToolCalls, scope,
+                provider.ReplaceGeminiSystemPrompt);
+            request = GeminiNativeApi.CreateRequest(provider, transformed);
+        }
+        catch (InvalidOperationException ex)
+        {
+            await WriteErrorAsync(response, 400, ex.Message);
+            return;
+        }
+        using var requestLifetime = request;
+        using var initial = await ChatProxyTransport.SendAsync(_host.HttpClient, request);
+        // 部分供应商只开放 generateContent；仅端点缺失时回退一次，不重试 429 等上游错误。
+        using var fallbackRequest = transformed.Stream && initial.StatusCode is
+            HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed or HttpStatusCode.NotImplemented
+            ? GeminiNativeApi.CreateRequest(provider, transformed with { Stream = false }) : null;
+        using var fallback = fallbackRequest is null ? null
+            : await ChatProxyTransport.SendAsync(_host.HttpClient, fallbackRequest);
+        var upstream = fallback ?? initial;
+        if (!upstream.IsSuccessStatusCode)
+        {
+            await WriteUpstreamErrorAsync(response, (int)upstream.StatusCode, await upstream.Content.ReadAsStringAsync());
+            return;
+        }
+        var state = new GeminiToCodexStream(transformed.Model, tools, _geminiToolCalls, scope,
+            body["parallel_tool_calls"]?.GetValue<bool>() != false);
+        if (transformed.Stream && string.Equals(upstream.Content.Headers.ContentType?.MediaType,
+            "text/event-stream", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                await ChatProxyTransport.RelaySseAsync(response, upstream.Content, state, failOnInvalidJson: true);
+            }
+            catch (Exception ex)
+            {
+                // SSE 已开始后用 Responses 错误事件收尾，不能再写 JSON 响应头。
+                await ChatProxyTransport.WriteEventsAsync(response, state.Fail(ex.Message));
+            }
+            return;
+        }
+        var result = ChatProxyTransport.ParseJsonObject(await upstream.Content.ReadAsStringAsync())
+            ?? throw new InvalidOperationException("Gemini 响应不是有效 JSON 对象");
+        if (transformed.Stream)
+        {
+            ChatProxyTransport.BeginSse(response);
+            await ChatProxyTransport.WriteEventsAsync(response, state.Handle(result));
+            await ChatProxyTransport.WriteEventsAsync(response, state.Complete());
+        }
+        else
+            await ChatProxyTransport.WriteJsonAsync(response, state.FromJson(result));
     }
 
     private static async Task StreamSingleResponseAsync(HttpListenerResponse response, JsonObject chatResponse, CodexToolContext context)

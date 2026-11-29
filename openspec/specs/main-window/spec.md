@@ -80,13 +80,13 @@ TBD - created by archiving change apiswitch-desktop-app. Update Purpose after ar
 - **THEN** 系统启动本地 Messages-to-Chat 代理，并将 Claude Code 配置指向该代理
 
 #### Scenario: 启用或切换 Gemini Native 适配
-- **WHEN** 用户启用 UseGeminiNative=true 的 Claude Code 供应商，或编辑已激活供应商的协议选择
-- **THEN** 系统复用本地 Claude 代理处理 Gemini 转换，将 Claude Code 配置指向代理，并更新供应商卡片的适配标记
+- **WHEN** 用户启用 UseGeminiNative=true 的 Codex 或 Claude Code 供应商，或编辑已激活供应商的协议选择
+- **THEN** 系统复用对应工具的本地代理处理 Gemini 转换，将客户端配置指向代理，并更新供应商卡片的适配标记
 - **AND** 协议改变时清除旧测试状态，关闭适配时恢复直连
 
 #### Scenario: 重启恢复 Gemini Native 适配
-- **WHEN** 应用启动时存在已激活的 Gemini Native Claude 供应商
-- **THEN** 系统自动启动本地 Claude 代理并恢复该供应商
+- **WHEN** 应用启动时存在已激活的 Gemini Native Codex 或 Claude 供应商
+- **THEN** 系统自动启动对应工具的本地代理并恢复该供应商
 
 #### Scenario: 编辑系统提示词替换开关
 - **WHEN** 用户保存供应商的 ReplaceGeminiSystemPrompt 变化

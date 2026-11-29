@@ -91,7 +91,7 @@ TBD - created by archiving change apiswitch-desktop-app. Update Purpose after ar
 - **THEN** 对话框不显示“适配/chat/completions”开关
 
 ### Requirement: Gemini Native 适配开关
-供应商对话框 SHALL 仅为 Claude Code 显示“适配 Gemini generateContent”开关，与 Chat Completions 开关互斥，并在 WPF 和 Avalonia 中保持一致。
+供应商对话框 SHALL 为 Codex 和 Claude Code 显示“适配 Gemini generateContent”开关，与 Chat Completions 开关互斥，并在 WPF 和 Avalonia 中保持一致。
 
 #### Scenario: 保存与复制粘贴
 - **WHEN** 用户启用 Gemini Native 适配并保存或快速复制供应商
@@ -99,7 +99,7 @@ TBD - created by archiving change apiswitch-desktop-app. Update Purpose after ar
 - **AND** 未包含该字段的旧供应商和剪贴板数据默认不启用 Gemini Native
 
 ### Requirement: Gemini 系统提示词替换开关
-供应商对话框 SHALL 为已开启 Gemini Native 适配的 Claude Code 供应商显示独立的“替换系统提示词”开关，WPF 和 Avalonia 行为一致。
+供应商对话框 SHALL 为已开启 Gemini Native 适配的 Codex 和 Claude Code 供应商显示独立的“替换系统提示词”开关，WPF 和 Avalonia 行为一致。
 
 #### Scenario: 默认关闭与独立保存
 - **WHEN** 用户新增供应商或升级已有供应商数据库

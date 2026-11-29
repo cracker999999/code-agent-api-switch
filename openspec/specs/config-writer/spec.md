@@ -27,6 +27,11 @@ TBD - created by archiving change apiswitch-desktop-app. Update Purpose after ar
 - **WHEN** 用户激活一个 Codex 供应商
 - **THEN** 系统修改 `%USERPROFILE%\.codex\auth.json` 中的 `OPENAI_API_KEY` 字段并 JSON 序列化写回
 
+#### Scenario: Codex 使用 Gemini Native 适配
+- **WHEN** 用户激活已开启 Gemini Native 适配的 Codex 供应商
+- **THEN** 系统将当前供应商段的 `base_url` 写为 `http://127.0.0.1:24821`，保留供应商 ApiKey 作为 `OPENAI_API_KEY`
+- **AND** 不修改客户端模型选择，运行时模型来自 Responses 请求，测试模型仅用于连通测试
+
 ### Requirement: Claude Code 配置写入
 系统 SHALL 在激活 Claude Code 供应商时写入 settings.json。
 

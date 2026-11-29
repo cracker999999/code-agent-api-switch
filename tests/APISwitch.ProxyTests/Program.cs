@@ -8,7 +8,7 @@ using APISwitch.Models;
 using APISwitch.Services;
 using Microsoft.Data.Sqlite;
 
-internal static class Program
+internal static partial class Program
 {
     private static JsonObject Json(string value) => JsonNode.Parse(value)!.AsObject();
     private static void Assert(bool condition, string message)
@@ -42,9 +42,12 @@ internal static class Program
             ToolHistoryChanges();
             StreamMapping();
             ChatStreamMapping();
+            CodexGeminiRequests();
+            CodexGeminiToolsAndStreams();
             var database = DatabaseMigration(Path.Combine(directory.FullName, "test.db"));
             await ProxyAndProbeAsync(database);
-            Console.WriteLine("PASS: Gemini 请求、独立系统提示词替换、签名工具回合、SSE/JSON、错误、数据库迁移、模型分页、连通测试及 Chat 适配回归。");
+            await CodexGeminiProxyAsync(database);
+            Console.WriteLine("PASS: Claude/Codex Gemini 请求、独立提示词替换、签名工具回合、SSE/JSON、错误、数据库迁移、模型分页、连通测试及 Chat 适配回归。");
         }
         finally
         {

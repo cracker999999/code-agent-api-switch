@@ -50,7 +50,7 @@ public class ApiTestService
 
     internal void AddRequestHeaders(HttpRequestMessage request, Provider provider, bool? useGeminiNative = null)
     {
-        if (useGeminiNative ?? (provider.ToolType == 1 && provider.UseGeminiNative))
+        if (useGeminiNative ?? (provider.ToolType is 0 or 1 && provider.UseGeminiNative))
         {
             GeminiNativeApi.AddHeaders(request, provider);
             return;
@@ -83,6 +83,23 @@ public class ApiTestService
         var sessionId = Guid.NewGuid().ToString();
         var turnId = Guid.NewGuid().ToString();
         var body = BuildCodexRequestBody(model, sessionId, settings.CodexPromptText);
+
+        if (provider.UseGeminiNative)
+        {
+            try
+            {
+                var (transformed, _) = CodexGeminiTransform.ToGenerateContent(JsonNode.Parse(body)!.AsObject(),
+                    replaceSystemPrompt: provider.ReplaceGeminiSystemPrompt);
+                // 连通测试直接使用 generateContent，兼容没有流式端点的供应商。
+                using var geminiRequest = GeminiNativeApi.CreateRequest(provider, transformed with { Stream = false });
+                return await SendAndReadFirstChunkAsync(geminiRequest, allowJsonResponse: true, waitForGeminiTerminalEvent: true);
+            }
+            catch (InvalidOperationException ex)
+            {
+                // 请求构造失败也返回测试结果，与 Claude Gemini 测试保持一致。
+                return Fail(ex.Message);
+            }
+        }
 
         if (provider.UseChatCompletions)
         {

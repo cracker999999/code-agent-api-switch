@@ -16,9 +16,9 @@ public class Provider
 
     public bool ReplaceGeminiSystemPrompt { get; set; }
 
-    public bool UsesProxy => UseChatCompletions || (ToolType == 1 && UseGeminiNative);
+    public bool UsesProxy => UseChatCompletions || (ToolType is 0 or 1 && UseGeminiNative);
 
-    public string AdapterDisplay => ToolType == 1 && UseGeminiNative ? "Gemini 适配" : "Chat 适配";
+    public string AdapterDisplay => ToolType is 0 or 1 && UseGeminiNative ? "Gemini 适配" : "Chat 适配";
 
     public string ApiKey { get; set; } = string.Empty;
 
