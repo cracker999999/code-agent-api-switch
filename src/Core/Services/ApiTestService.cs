@@ -139,7 +139,8 @@ public class ApiTestService
             {
                 var transformed = ClaudeGeminiTransform.ToGenerateContent(JsonNode.Parse(body)!.AsObject(),
                     replaceSystemPrompt: provider.ReplaceGeminiSystemPrompt);
-                using var geminiRequest = GeminiNativeApi.CreateRequest(provider, transformed);
+                // 连通测试直接使用 generateContent，兼容没有流式端点的供应商。
+                using var geminiRequest = GeminiNativeApi.CreateRequest(provider, transformed with { Stream = false });
                 return await SendAndReadFirstChunkAsync(geminiRequest, allowJsonResponse: true, waitForGeminiTerminalEvent: true);
             }
             catch (InvalidOperationException ex)

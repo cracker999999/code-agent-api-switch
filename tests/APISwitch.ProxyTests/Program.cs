@@ -473,8 +473,50 @@ internal static partial class Program
         }
         using (var response = await Exchange(Request(true), Answer))
             Assert((await response.Content.ReadAsStringAsync()).Contains("event: message_stop"), "上游 JSON 响应必须能转换为 SSE");
-        using (var response = await Exchange(Request(), """{"error":{"code":429,"message":"quota"}}""", status: 429))
-            Assert((int)response.StatusCode == 429 && (await response.Content.ReadAsStringAsync()).Contains("quota"), "上游错误状态或信息丢失");
+        foreach (var (unavailable, fallbackStatus) in new[] { (404, 200), (405, 200), (501, 200), (404, 404), (404, 429) })
+        {
+            async Task GenerateOnly()
+            {
+                JsonObject? initialBody = null;
+                await Serve(upstream, """{"error":{"message":"stream endpoint unavailable"}}""", status: unavailable,
+                    check: (request, body) =>
+                    {
+                        Assert(request.Url!.AbsolutePath.EndsWith(":streamGenerateContent") && request.Url.Query == "?alt=sse",
+                            "Claude 应先尝试 Gemini 流式端点");
+                        initialBody = body;
+                    });
+                await Serve(upstream, fallbackStatus == 200 ? Answer : """{"error":{"message":"fallback failed"}}""",
+                    status: fallbackStatus, check: (request, body) =>
+                    {
+                        Assert(request.Url!.AbsolutePath == "/gateway/v1beta/models/gemini-3-flash-preview:generateContent" &&
+                            request.Url.Query.Length == 0 && request.Headers["x-goog-api-key"] == provider.ApiKey,
+                            "Claude 回退必须使用同一模型和鉴权，移除 SSE 查询参数");
+                        Assert(JsonNode.DeepEquals(initialBody, body), "Claude 回退不能改变转换后的请求体");
+                    });
+            }
+            var serve = GenerateOnly();
+            var send = client.PostAsync(proxyUrl + "/v1/messages?beta=true",
+                new StringContent(Request(true).ToJsonString(), Encoding.UTF8, "application/json"));
+            await Task.WhenAll(serve, send);
+            using var response = await send;
+            var text = await response.Content.ReadAsStringAsync();
+            Assert((int)response.StatusCode == fallbackStatus, "Claude 回退必须保留非流式端点的状态码");
+            if (fallbackStatus != 200)
+            {
+                Assert(text.Contains("fallback failed"), "Claude 回退失败必须透传错误，不能继续重试");
+                continue;
+            }
+            var events = Events(text);
+            Assert(response.Content.Headers.ContentType!.MediaType == "text/event-stream" &&
+                events.Single(e => e["delta"]?["type"]?.GetValue<string>() == "text_delta")["delta"]!["text"]!.GetValue<string>() == "你好" &&
+                events[^1]["type"]!.GetValue<string>() == "message_stop", "Claude 回退响应必须转换为完整的 Anthropic SSE");
+        }
+        foreach (var (stream, status) in new[] { (false, 404), (false, 429), (true, 429) })
+        {
+            using var response = await Exchange(Request(stream), """{"error":{"message":"upstream failed"}}""", status: status);
+            Assert((int)response.StatusCode == status && (await response.Content.ReadAsStringAsync()).Contains("upstream failed"),
+                "非流式请求或 429 错误必须直接透传，不能触发端点回退");
+        }
         using (var response = await Exchange(Request(true), "data: invalid-json\n\n", "text/event-stream"))
         {
             var text = await response.Content.ReadAsStringAsync();
@@ -537,7 +579,9 @@ internal static partial class Program
         })
         {
             var probeServe = Serve(upstream, reply, mime, check: (request, body) =>
-                Assert(request.Url!.AbsolutePath.EndsWith(":streamGenerateContent") && body["contents"] is JsonArray, "连通测试没有使用 Gemini 协议"));
+                Assert(request.Url!.AbsolutePath.EndsWith(":generateContent") && request.Url.Query.Length == 0 &&
+                    request.Headers["x-goog-api-key"] == provider.ApiKey && body["contents"] is JsonArray,
+                    "Claude 连通测试必须使用 Gemini 非流式端点及鉴权"));
             var probe = apiTest.TestProviderAsync(provider);
             await Task.WhenAll(probeServe, probe);
             Assert((await probe).Success, "有效 Gemini JSON 或 SSE（含心跳、控制字段、多行 JSON）应测试成功");
@@ -597,6 +641,9 @@ internal static partial class Program
         provider.UseChatCompletions = true;
         provider.ReplaceGeminiSystemPrompt = true;
         proxy.Start(provider);
+        using (var response = await Exchange(Request(true), """{"error":{"message":"chat endpoint unavailable"}}""", status: 404))
+            Assert(response.StatusCode == HttpStatusCode.NotFound && (await response.Content.ReadAsStringAsync()).Contains("chat endpoint unavailable"),
+                "Chat 适配不能触发 Gemini 端点回退");
         var chatRequest = Request();
         chatRequest["system"] = identity;
         using var chatResponse = await Exchange(chatRequest,

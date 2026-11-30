@@ -19,6 +19,7 @@
 - **THEN** 系统调用 models/{model}:streamGenerateContent?alt=sse
 - **AND** 直接将 Gemini SSE 转换为 Anthropic message_start、content_block_start/delta/stop、message_delta 和 message_stop
 - **AND** 上游返回完整 JSON 时也能转换成 Anthropic SSE
+- **AND** 仅当流式端点返回 404、405 或 501 时回退一次 generateContent，并将完整 JSON 响应转换成 Anthropic SSE；429 等错误保留状态码，不重试
 
 ### Requirement: 消息与工具转换
 系统 SHALL 转换 system、消息角色、文本、图片和文档、工具定义、工具选择、生成参数及适用模型的思考参数。
