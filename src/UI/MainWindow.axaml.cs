@@ -33,6 +33,8 @@ public partial class MainWindow : Window
     private SessionWindow? _sessionWindow;
     private int _currentToolType;
     private List<Provider> _allProviders = [];
+    // 测试状态按供应商 Id 记在窗口上，搜索过滤或刷新重建列表后按钮仍能恢复为“测试中”。
+    private readonly HashSet<int> _testingProviderIds = [];
     private string _searchKeyword = string.Empty;
     private AppSettings _cachedSettings;
 
@@ -272,18 +274,19 @@ public partial class MainWindow : Window
 
     private async void TestProviderButton_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is not Button { DataContext: Provider provider } button)
+        if (sender is not Control { DataContext: Provider provider })
         {
             return;
         }
 
-        var originalContent = button.Content;
-        button.IsEnabled = false;
-        button.Content = "测试中...";
+        _testingProviderIds.Add(provider.Id);
+        LoadProviders();
 
         try
         {
             var result = await _apiTestService.TestProviderAsync(provider);
+            // 先清除测试状态再刷新列表，重建出的按钮才会恢复为“测试”。
+            _testingProviderIds.Remove(provider.Id);
             if (result.Success)
             {
                 _databaseService.UpdateTestStatus(provider.Id, 1);
@@ -298,14 +301,10 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            _testingProviderIds.Remove(provider.Id);
             _databaseService.UpdateTestStatus(provider.Id, 2);
             LoadProviders();
             await DialogService.ShowErrorAsync(this, "测试失败", $"供应商：{provider.Name}\n测试过程异常：{ex.Message}");
-        }
-        finally
-        {
-            button.Content = originalContent;
-            button.IsEnabled = true;
         }
     }
 
@@ -641,6 +640,7 @@ public partial class MainWindow : Window
             _allProviders[index].CanMoveUp = index > 0;
             _allProviders[index].CanMoveDown = index < _allProviders.Count - 1;
             _allProviders[index].TestModelDisplay = _allProviders[index].GetEffectiveTestModel(_cachedSettings);
+            _allProviders[index].IsTesting = _testingProviderIds.Contains(_allProviders[index].Id);
         }
 
         ApplySearchFilter();

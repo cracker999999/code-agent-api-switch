@@ -34,7 +34,11 @@ public class Provider
 
     public bool IsTestFailed => TestStatus == 2;
 
+    public bool IsTesting { get; set; }
+
     public string ActivateButtonText => IsActive ? "使用中" : "启用";
+
+    public string TestButtonText => IsTesting ? "测试中..." : "测试";
 
     public string TestModel { get; set; } = string.Empty;
 
