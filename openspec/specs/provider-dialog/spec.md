@@ -98,6 +98,18 @@ TBD - created by archiving change apiswitch-desktop-app. Update Purpose after ar
 - **THEN** 系统保存或导出 UseGeminiNative=true，编辑和快速粘贴时恢复该选择
 - **AND** 未包含该字段的旧供应商和剪贴板数据默认不启用 Gemini Native
 
+### Requirement: Gemini 非流式请求开关
+供应商对话框 SHALL 为已开启 Gemini Native 适配的 Codex 和 Claude Code 供应商显示独立的“非流式请求”开关，WPF 和 Avalonia 行为一致。
+
+#### Scenario: 默认关闭与独立保存
+- **WHEN** 用户新增供应商或升级已有供应商数据库
+- **THEN** UseGeminiNonStreaming 默认是 false，保持原有流式行为
+- **AND** 开关按供应商独立保存，编辑、快速复制和快速粘贴保留该选择，旧剪贴板数据缺省为 false
+
+#### Scenario: 关闭 Gemini 适配
+- **WHEN** 用户关闭 Gemini Native 适配或切换为 Chat Completions 适配
+- **THEN** 隐藏“非流式请求”，保存、复制及测试时的有效非流式选择为 false
+
 ### Requirement: Gemini 系统提示词替换开关
 供应商对话框 SHALL 为已开启 Gemini Native 适配的 Codex 和 Claude Code 供应商显示独立的“替换系统提示词”开关，WPF 和 Avalonia 行为一致。
 

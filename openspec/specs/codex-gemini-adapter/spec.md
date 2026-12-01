@@ -14,10 +14,16 @@
 - **AND** 模型取自请求，去除可选 models/ 前缀，不以供应商测试模型覆盖；BaseUrl 保留网关前缀和版本，缺省补充 /v1beta
 
 #### Scenario: 流式请求
-- **WHEN** Responses 请求的 stream 为 true
+- **WHEN** Responses 请求的 stream 为 true，且供应商未开启非流式请求
 - **THEN** 系统调用 models/{model}:streamGenerateContent?alt=sse，将文本、工具及终态转换为 Responses SSE
 - **AND** 上游返回完整 JSON 时也转换为 Responses SSE
 - **AND** 仅当流式端点返回 404、405 或 501 时回退一次 generateContent；429 等错误保留状态码，不重试
+
+#### Scenario: 强制非流式上游
+- **WHEN** Gemini 供应商开启 UseGeminiNonStreaming
+- **THEN** 系统直接调用 generateContent，使用 application/json Accept，不添加 alt=sse
+- **AND** 客户端 stream 为 true 时将完整响应转换为 Responses SSE，否则返回 Responses JSON，保留文本、工具、签名和终态处理
+- **AND** HTTP 错误直接透传，不再回退到同一非流式端点；关闭选项后恢复原有流式路由
 
 ### Requirement: Responses 输入转换
 系统 SHALL 转换 instructions、system/developer 消息、user/assistant 文本、图片和文件，以及生成参数和工具定义。

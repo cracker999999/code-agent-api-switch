@@ -88,8 +88,8 @@ TBD - created by archiving change apiswitch-desktop-app. Update Purpose after ar
 - **WHEN** 应用启动时存在已激活的 Gemini Native Codex 或 Claude 供应商
 - **THEN** 系统自动启动对应工具的本地代理并恢复该供应商
 
-#### Scenario: 编辑系统提示词替换开关
-- **WHEN** 用户保存供应商的 ReplaceGeminiSystemPrompt 变化
+#### Scenario: 编辑 Gemini 请求选项
+- **WHEN** 用户保存供应商的 ReplaceGeminiSystemPrompt 或 UseGeminiNonStreaming 变化
 - **THEN** 清除该供应商的旧测试状态
 - **AND** 若供应商已激活，立即更新本地代理使用的供应商设置
 

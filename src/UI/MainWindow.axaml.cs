@@ -333,7 +333,8 @@ public partial class MainWindow : Window
             !string.Equals(provider.ApiKey, updatedProvider.ApiKey, StringComparison.Ordinal);
         var hasAdapterChanged = provider.UseChatCompletions != updatedProvider.UseChatCompletions ||
             provider.UseGeminiNative != updatedProvider.UseGeminiNative ||
-            provider.ReplaceGeminiSystemPrompt != updatedProvider.ReplaceGeminiSystemPrompt;
+            provider.ReplaceGeminiSystemPrompt != updatedProvider.ReplaceGeminiSystemPrompt ||
+            provider.UseGeminiNonStreaming != updatedProvider.UseGeminiNonStreaming;
 
         if (hasConnectionChanged || hasAdapterChanged)
         {

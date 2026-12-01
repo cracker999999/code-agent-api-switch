@@ -56,11 +56,11 @@
     </Grid>
     <StackPanel Grid.Row="3" Margin="0,8,0,14">
       <TextBox x:Name="BaseUrlTextBox" Height="32" VerticalContentAlignment="Center" />
-      <CheckBox x:Name="ReplaceGeminiSystemPromptCheckBox"
-                Content="替换系统提示词"
-                HorizontalAlignment="Right"
-                Margin="0,6,0,0"
-                IsVisible="{Binding IsChecked, ElementName=UseGeminiNativeCheckBox}" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="16" Margin="0,6,0,0"
+                  IsVisible="{Binding IsChecked, ElementName=UseGeminiNativeCheckBox}">
+        <CheckBox x:Name="UseGeminiNonStreamingCheckBox" Content="非流式请求" />
+        <CheckBox x:Name="ReplaceGeminiSystemPromptCheckBox" Content="替换系统提示词" />
+      </StackPanel>
     </StackPanel>
 
     <TextBlock Grid.Row="4" Text="ApiKey" FontWeight="SemiBold" />

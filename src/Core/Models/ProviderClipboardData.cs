@@ -12,6 +12,8 @@ public class ProviderClipboardData
 
     public bool ReplaceGeminiSystemPrompt { get; set; }
 
+    public bool UseGeminiNonStreaming { get; set; }
+
     public string ApiKey { get; set; } = string.Empty;
 
     public string TestModel { get; set; } = string.Empty;

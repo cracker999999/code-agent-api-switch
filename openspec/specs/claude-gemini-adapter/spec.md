@@ -15,11 +15,17 @@
 - **AND** 模型来自 Claude 请求，允许 models/ 前缀，不使用测试模型替换运行时模型
 
 #### Scenario: 流式请求
-- **WHEN** 请求的 stream 为 true
+- **WHEN** 请求的 stream 为 true，且供应商未开启非流式请求
 - **THEN** 系统调用 models/{model}:streamGenerateContent?alt=sse
 - **AND** 直接将 Gemini SSE 转换为 Anthropic message_start、content_block_start/delta/stop、message_delta 和 message_stop
 - **AND** 上游返回完整 JSON 时也能转换成 Anthropic SSE
 - **AND** 仅当流式端点返回 404、405 或 501 时回退一次 generateContent，并将完整 JSON 响应转换成 Anthropic SSE；429 等错误保留状态码，不重试
+
+#### Scenario: 强制非流式上游
+- **WHEN** Gemini 供应商开启 UseGeminiNonStreaming
+- **THEN** 系统直接调用 generateContent，使用 application/json Accept，不添加 alt=sse
+- **AND** 客户端 stream 为 true 时将完整响应转换为 Anthropic SSE，否则返回 Anthropic JSON，保留文本、工具、签名和终态处理
+- **AND** HTTP 错误直接透传，不再回退到同一非流式端点；关闭选项后恢复原有流式路由
 
 ### Requirement: 消息与工具转换
 系统 SHALL 转换 system、消息角色、文本、图片和文档、工具定义、工具选择、生成参数及适用模型的思考参数。

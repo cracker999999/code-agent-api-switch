@@ -407,26 +407,36 @@ internal static partial class Program
         var old = database.GetProviders(1).Single();
         Assert(old.UseChatCompletions && !old.UseGeminiNative && old.IsActive, "数据库迁移不能改变旧供应商");
         Assert(!old.ReplaceGeminiSystemPrompt, "旧供应商迁移后必须默认关闭提示词替换");
+        Assert(!old.UseGeminiNonStreaming, "旧供应商迁移后必须默认关闭非流式请求");
         old.UseChatCompletions = false;
         old.UseGeminiNative = true;
         old.ReplaceGeminiSystemPrompt = true;
+        old.UseGeminiNonStreaming = true;
         database.UpdateProvider(old);
         Assert(database.GetProviders(1).Single().UseGeminiNative, "编辑没有保存 Gemini 开关");
         Assert(database.GetProviders(1).Single().ReplaceGeminiSystemPrompt, "编辑没有保存提示词替换开关");
-        var id = database.AddProvider(new Provider { ToolType = 1, Name = "Gemini", UseGeminiNative = true, ReplaceGeminiSystemPrompt = true });
+        Assert(database.GetProviders(1).Single().UseGeminiNonStreaming, "编辑没有保存非流式请求开关");
+        var id = database.AddProvider(new Provider { ToolType = 1, Name = "Gemini", UseGeminiNative = true,
+            ReplaceGeminiSystemPrompt = true, UseGeminiNonStreaming = true });
         Assert(database.GetProviders(1).Single(p => p.Id == id).UsesProxy, "新增没有保存 Gemini 开关");
         Assert(database.GetProviders(1).Single(p => p.Id == id).ReplaceGeminiSystemPrompt, "新增没有保存提示词替换开关");
         old.ReplaceGeminiSystemPrompt = false;
+        old.UseGeminiNonStreaming = false;
         database.UpdateProvider(old);
         database.Initialize();
         Assert(!database.GetProviders(1).Single(p => p.Id == old.Id).ReplaceGeminiSystemPrompt &&
             database.GetProviders(1).Single(p => p.Id == id).ReplaceGeminiSystemPrompt, "关闭和重新初始化必须保留各供应商独立的替换选择");
+        Assert(!database.GetProviders(1).Single(p => p.Id == old.Id).UseGeminiNonStreaming &&
+            database.GetProviders(1).Single(p => p.Id == id).UseGeminiNonStreaming, "新增、关闭和重新初始化必须保留各供应商独立的非流式选择");
         var clipboard = JsonSerializer.Deserialize<ProviderClipboardData>(JsonSerializer.Serialize(
-            new ProviderClipboardData { UseGeminiNative = true, ReplaceGeminiSystemPrompt = true }))!;
+            new ProviderClipboardData { UseGeminiNative = true, ReplaceGeminiSystemPrompt = true, UseGeminiNonStreaming = true }))!;
         Assert(clipboard.UseGeminiNative && !JsonSerializer.Deserialize<ProviderClipboardData>("{}")!.UseGeminiNative, "剪贴板新旧格式兼容失败");
         Assert(clipboard.ReplaceGeminiSystemPrompt &&
             !JsonSerializer.Deserialize<ProviderClipboardData>("""{"UseGeminiNative":true}""")!.ReplaceGeminiSystemPrompt,
             "复制必须保留替换开关，旧 Gemini 剪贴板数据必须默认关闭替换");
+        Assert(clipboard.UseGeminiNonStreaming &&
+            !JsonSerializer.Deserialize<ProviderClipboardData>("""{"UseGeminiNative":true}""")!.UseGeminiNonStreaming,
+            "复制必须保留非流式开关，旧 Gemini 剪贴板数据必须默认关闭非流式请求");
         return database;
     }
 
@@ -524,20 +534,45 @@ internal static partial class Program
         }
         var apiTest = new ApiTestService(new AppSettingsService(database));
         const string identity = "You are a Claude agent, built on Anthropic's Claude Agent SDK.";
-        foreach (var replace in new[] { false, true, false })
+        foreach (var (replace, nonStreaming) in new[] { (false, false), (true, false), (false, true), (true, true), (false, false) })
         {
             provider.ReplaceGeminiSystemPrompt = replace;
+            provider.UseGeminiNonStreaming = nonStreaming;
             proxy.Start(provider);
             var expected = replace ? "You are an interactive CLI coding agent." : identity;
             foreach (var stream in new[] { false, true })
             {
                 var body = Request(stream);
                 body["system"] = identity;
-                using var response = await Exchange(body, Answer, check: (_, sent) =>
+                using var response = await Exchange(body, Answer, check: (request, sent) =>
+                {
+                    var upstreamStream = stream && !nonStreaming;
+                    Assert(request.Url!.AbsolutePath.EndsWith(upstreamStream ? ":streamGenerateContent" : ":generateContent") &&
+                        request.Url.Query == (upstreamStream ? "?alt=sse" : string.Empty) &&
+                        request.Headers["Accept"] == (upstreamStream ? "text/event-stream" : "application/json"),
+                        "Claude 必须按供应商选项切换上游端点和响应格式");
                     Assert(sent["systemInstruction"]!["parts"]![0]!["text"]!.GetValue<string>() == expected,
-                        "代理必须在流式、非流式请求及切换开关后遵循供应商的替换选择"));
+                        "代理必须在流式、非流式请求及切换开关后遵循供应商的替换选择");
+                });
                 Assert(response.IsSuccessStatusCode, "切换替换开关后代理请求失败");
+                var text = await response.Content.ReadAsStringAsync();
+                if (stream)
+                {
+                    var events = Events(text);
+                    Assert(response.Content.Headers.ContentType!.MediaType == "text/event-stream" &&
+                        events.Single(e => e["delta"]?["type"]?.GetValue<string>() == "text_delta")["delta"]!["text"]!.GetValue<string>() == "你好" &&
+                        events[^1]["type"]!.GetValue<string>() == "message_stop", "非流式上游必须完整转换为 Claude SSE");
+                }
+                else
+                    Assert(Json(text)["content"]![0]!["text"]!.GetValue<string>() == "你好", "非流式客户端必须仍收到 Claude JSON");
             }
+            if (nonStreaming)
+                foreach (var status in new[] { 404, 405, 501, 429 })
+                {
+                    using var response = await Exchange(Request(true), """{"error":{"message":"generate failed"}}""", status: status);
+                    Assert((int)response.StatusCode == status && (await response.Content.ReadAsStringAsync()).Contains("generate failed"),
+                        "强制非流式请求失败必须直接透传，不能再次回退到相同端点");
+                }
             var serve = Serve(upstream, Answer, check: (_, sent) =>
                 Assert(sent["systemInstruction"]!["parts"]![0]!["text"]!.GetValue<string>() == expected,
                     "连通性测试必须与实际代理使用相同的提示词替换选择"));
@@ -640,6 +675,7 @@ internal static partial class Program
         provider.UseGeminiNative = false;
         provider.UseChatCompletions = true;
         provider.ReplaceGeminiSystemPrompt = true;
+        provider.UseGeminiNonStreaming = true;
         proxy.Start(provider);
         using (var response = await Exchange(Request(true), """{"error":{"message":"chat endpoint unavailable"}}""", status: 404))
             Assert(response.StatusCode == HttpStatusCode.NotFound && (await response.Content.ReadAsStringAsync()).Contains("chat endpoint unavailable"),

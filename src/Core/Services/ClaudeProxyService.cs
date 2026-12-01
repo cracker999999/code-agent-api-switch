@@ -85,7 +85,7 @@ public sealed class ClaudeProxyService : IDisposable
                 ? await ChatProxyTransport.SendAsync(_host.HttpClient, geminiRequest)
                 : await ChatProxyTransport.SendAsync(_host.HttpClient, provider, transformed.Body, transformed.Stream);
             // 部分供应商只开放 generateContent；仅 Gemini 流式端点缺失时回退一次，不重试 429 等上游错误。
-            using var fallbackRequest = geminiRequest is not null && transformed.Stream && initial.StatusCode is
+            using var fallbackRequest = geminiRequest is not null && transformed.Stream && !provider.UseGeminiNonStreaming && initial.StatusCode is
                 HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed or HttpStatusCode.NotImplemented
                 ? GeminiNativeApi.CreateRequest(provider, transformed with { Stream = false }) : null;
             using var fallback = fallbackRequest is null ? null

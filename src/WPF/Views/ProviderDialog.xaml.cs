@@ -22,6 +22,8 @@ public partial class ProviderDialog : Window
 
     private bool ShouldReplaceGeminiSystemPrompt => IsGeminiNativeSelected && ReplaceGeminiSystemPromptCheckBox.IsChecked == true;
 
+    private bool ShouldUseGeminiNonStreaming => IsGeminiNativeSelected && UseGeminiNonStreamingCheckBox.IsChecked == true;
+
     public ProviderDialog(int toolType, AppSettingsService appSettingsService)
     {
         InitializeComponent();
@@ -74,7 +76,8 @@ public partial class ProviderDialog : Window
             Remark = provider.Remark,
             UseChatCompletions = provider.UseChatCompletions,
             UseGeminiNative = provider.UseGeminiNative,
-            ReplaceGeminiSystemPrompt = provider.ReplaceGeminiSystemPrompt
+            ReplaceGeminiSystemPrompt = provider.ReplaceGeminiSystemPrompt,
+            UseGeminiNonStreaming = provider.UseGeminiNonStreaming
         };
         UseChatCompletionsCheckBox.Visibility = Provider.ToolType is 0 or 1 ? Visibility.Visible : Visibility.Collapsed;
         UseGeminiNativeCheckBox.Visibility = Provider.ToolType is 0 or 1 ? Visibility.Visible : Visibility.Collapsed;
@@ -88,6 +91,7 @@ public partial class ProviderDialog : Window
         UseChatCompletionsCheckBox.IsChecked = Provider.UseChatCompletions;
         UseGeminiNativeCheckBox.IsChecked = Provider.UseGeminiNative;
         ReplaceGeminiSystemPromptCheckBox.IsChecked = Provider.ReplaceGeminiSystemPrompt;
+        UseGeminiNonStreamingCheckBox.IsChecked = Provider.UseGeminiNonStreaming;
         var settings = appSettingsService.Load();
         TestModelPlaceholderTextBlock.Text = Provider.ToolType switch
         {
@@ -123,6 +127,7 @@ public partial class ProviderDialog : Window
         Provider.UseChatCompletions = UseChatCompletionsCheckBox.IsChecked == true;
         Provider.UseGeminiNative = IsGeminiNativeSelected;
         Provider.ReplaceGeminiSystemPrompt = ShouldReplaceGeminiSystemPrompt;
+        Provider.UseGeminiNonStreaming = ShouldUseGeminiNonStreaming;
 
         DialogResult = true;
         Close();
@@ -151,7 +156,8 @@ public partial class ProviderDialog : Window
                     Remark = RemarkTextBox.Text.Trim(),
                     UseChatCompletions = UseChatCompletionsCheckBox.IsChecked == true,
                     UseGeminiNative = IsGeminiNativeSelected,
-                    ReplaceGeminiSystemPrompt = ShouldReplaceGeminiSystemPrompt
+                    ReplaceGeminiSystemPrompt = ShouldReplaceGeminiSystemPrompt,
+                    UseGeminiNonStreaming = ShouldUseGeminiNonStreaming
                 }
             };
 
@@ -208,6 +214,7 @@ public partial class ProviderDialog : Window
         UseChatCompletionsCheckBox.IsChecked = payload.Provider.UseChatCompletions;
         UseGeminiNativeCheckBox.IsChecked = Provider.ToolType is 0 or 1 && payload.Provider.UseGeminiNative;
         ReplaceGeminiSystemPromptCheckBox.IsChecked = IsGeminiNativeSelected && payload.Provider.ReplaceGeminiSystemPrompt;
+        UseGeminiNonStreamingCheckBox.IsChecked = IsGeminiNativeSelected && payload.Provider.UseGeminiNonStreaming;
     }
 
     private void AdapterCheckBox_Checked(object sender, RoutedEventArgs e)
@@ -318,6 +325,7 @@ public partial class ProviderDialog : Window
             UseChatCompletions = UseChatCompletionsCheckBox.IsChecked == true,
             UseGeminiNative = IsGeminiNativeSelected,
             ReplaceGeminiSystemPrompt = ShouldReplaceGeminiSystemPrompt,
+            UseGeminiNonStreaming = ShouldUseGeminiNonStreaming,
             TestModel = includeTestModel ? TestModelTextBox.Text.Trim() : string.Empty
         };
     }

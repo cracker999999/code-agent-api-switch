@@ -228,9 +228,10 @@ internal static partial class Program
             return await send;
         }
         var apiTest = new ApiTestService(new AppSettingsService(database));
-        foreach (var replace in new[] { false, true, false })
+        foreach (var (replace, nonStreaming) in new[] { (false, false), (true, false), (false, true), (true, true), (false, false) })
         {
             provider.ReplaceGeminiSystemPrompt = replace;
+            provider.UseGeminiNonStreaming = nonStreaming;
             proxy.Start(provider);
             foreach (var (stream, reply, mime) in new[]
             {
@@ -240,8 +241,12 @@ internal static partial class Program
             {
                 using var response = await Exchange(CodexRequest(stream), reply, mime, check: (request, sent) =>
                 {
+                    var upstreamStream = stream && !nonStreaming;
                     Assert(request.Url!.AbsolutePath == "/gateway/v1beta/models/gemini-3-flash-preview:" +
-                        (stream ? "streamGenerateContent" : "generateContent"), "Codex Gemini 请求地址错误");
+                        (upstreamStream ? "streamGenerateContent" : "generateContent") &&
+                        request.Url.Query == (upstreamStream ? "?alt=sse" : string.Empty) &&
+                        request.Headers["Accept"] == (upstreamStream ? "text/event-stream" : "application/json"),
+                        "Codex 必须按供应商选项切换上游端点和响应格式");
                     Assert(request.Headers["x-goog-api-key"] == provider.ApiKey && request.Headers["Authorization"] is null,
                         "Codex Gemini 不能发送 OpenAI 鉴权头");
                     Assert(sent["systemInstruction"]!["parts"]![0]!["text"]!.GetValue<string>().StartsWith(
@@ -252,6 +257,13 @@ internal static partial class Program
                 Assert(response.IsSuccessStatusCode && result["status"]!.GetValue<string>() == "completed" &&
                     result["output"]![0]!["content"]![0]!["text"]!.GetValue<string>() == "你好", "Codex HTTP Responses 转换失败");
             }
+            if (nonStreaming)
+                foreach (var status in new[] { 404, 405, 501, 429 })
+                {
+                    using var response = await Exchange(CodexRequest(true), """{"error":{"message":"generate failed"}}""", status: status);
+                    Assert((int)response.StatusCode == status && (await response.Content.ReadAsStringAsync()).Contains("generate failed"),
+                        "Codex 强制非流式请求失败必须直接透传，不能再次回退到相同端点");
+                }
             var serve = Serve(upstream, Answer, check: (request, sent) =>
             {
                 Assert(request.Url!.AbsolutePath.EndsWith("/gemini-2.5-flash:generateContent") &&

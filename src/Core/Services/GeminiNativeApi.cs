@@ -34,17 +34,19 @@ internal static partial class GeminiNativeApi
 
     internal static HttpRequestMessage CreateRequest(Provider provider, ClaudeChatRequest transformed)
     {
-        var method = transformed.Stream ? "streamGenerateContent" : "generateContent";
+        // 只切换上游传输方式，保留客户端的 Stream 供响应转换决定是否返回 SSE。
+        var stream = transformed.Stream && !provider.UseGeminiNonStreaming;
+        var method = stream ? "streamGenerateContent" : "generateContent";
         var request = new HttpRequestMessage(HttpMethod.Post, BuildUrl(
             provider.BaseUrl,
             $"models/{Uri.EscapeDataString(transformed.Model)}:{method}",
-            transformed.Stream ? "alt" : null, "sse"))
+            stream ? "alt" : null, "sse"))
         {
             Content = new StringContent(transformed.Body.ToJsonString(), Encoding.UTF8, "application/json")
         };
         AddHeaders(request, provider);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(
-            transformed.Stream ? "text/event-stream" : "application/json"));
+            stream ? "text/event-stream" : "application/json"));
         return request;
     }
 

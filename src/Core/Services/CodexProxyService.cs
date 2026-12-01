@@ -146,7 +146,7 @@ public sealed class CodexProxyService : IDisposable
         using var requestLifetime = request;
         using var initial = await ChatProxyTransport.SendAsync(_host.HttpClient, request);
         // 部分供应商只开放 generateContent；仅端点缺失时回退一次，不重试 429 等上游错误。
-        using var fallbackRequest = transformed.Stream && initial.StatusCode is
+        using var fallbackRequest = transformed.Stream && !provider.UseGeminiNonStreaming && initial.StatusCode is
             HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed or HttpStatusCode.NotImplemented
             ? GeminiNativeApi.CreateRequest(provider, transformed with { Stream = false }) : null;
         using var fallback = fallbackRequest is null ? null

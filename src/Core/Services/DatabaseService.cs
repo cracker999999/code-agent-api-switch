@@ -195,7 +195,7 @@ SELECT last_insert_rowid();";
 
             using var command = connection.CreateCommand();
             command.CommandText = @"
-SELECT Id, ToolType, Name, BaseUrl, ApiKey, IsActive, SortOrder, TestStatus, TestModel, Remark, UseChatCompletions, UseGeminiNative, ReplaceGeminiSystemPrompt
+SELECT Id, ToolType, Name, BaseUrl, ApiKey, IsActive, SortOrder, TestStatus, TestModel, Remark, UseChatCompletions, UseGeminiNative, ReplaceGeminiSystemPrompt, UseGeminiNonStreaming
 FROM Providers
 WHERE ToolType = $toolType
 ORDER BY SortOrder ASC, Id ASC;";
@@ -215,6 +215,7 @@ ORDER BY SortOrder ASC, Id ASC;";
                     UseChatCompletions = reader.GetInt32(10) == 1,
                     UseGeminiNative = reader.GetInt32(11) == 1,
                     ReplaceGeminiSystemPrompt = reader.GetInt32(12) == 1,
+                    UseGeminiNonStreaming = reader.GetInt32(13) == 1,
                     IsActive = reader.GetInt32(5) == 1,
                     SortOrder = reader.GetInt32(6),
                     TestStatus = reader.GetInt32(7),
@@ -236,8 +237,8 @@ ORDER BY SortOrder ASC, Id ASC;";
 
             using var command = connection.CreateCommand();
             command.CommandText = @"
-INSERT INTO Providers (ToolType, Name, BaseUrl, ApiKey, IsActive, SortOrder, TestStatus, TestModel, Remark, UseChatCompletions, UseGeminiNative, ReplaceGeminiSystemPrompt)
-VALUES ($toolType, $name, $baseUrl, $apiKey, $isActive, $sortOrder, $testStatus, $testModel, $remark, $useChatCompletions, $useGeminiNative, $replaceGeminiSystemPrompt);
+INSERT INTO Providers (ToolType, Name, BaseUrl, ApiKey, IsActive, SortOrder, TestStatus, TestModel, Remark, UseChatCompletions, UseGeminiNative, ReplaceGeminiSystemPrompt, UseGeminiNonStreaming)
+VALUES ($toolType, $name, $baseUrl, $apiKey, $isActive, $sortOrder, $testStatus, $testModel, $remark, $useChatCompletions, $useGeminiNative, $replaceGeminiSystemPrompt, $useGeminiNonStreaming);
 SELECT last_insert_rowid();";
             command.Parameters.AddWithValue("$toolType", provider.ToolType);
             command.Parameters.AddWithValue("$name", provider.Name);
@@ -251,6 +252,7 @@ SELECT last_insert_rowid();";
             command.Parameters.AddWithValue("$useChatCompletions", provider.UseChatCompletions ? 1 : 0);
             command.Parameters.AddWithValue("$useGeminiNative", provider.UseGeminiNative ? 1 : 0);
             command.Parameters.AddWithValue("$replaceGeminiSystemPrompt", provider.ReplaceGeminiSystemPrompt ? 1 : 0);
+            command.Parameters.AddWithValue("$useGeminiNonStreaming", provider.UseGeminiNonStreaming ? 1 : 0);
 
             var insertedId = command.ExecuteScalar();
             return Convert.ToInt32(insertedId);
@@ -276,7 +278,8 @@ SET Name = $name,
     Remark = $remark,
     UseChatCompletions = $useChatCompletions,
     UseGeminiNative = $useGeminiNative,
-    ReplaceGeminiSystemPrompt = $replaceGeminiSystemPrompt
+    ReplaceGeminiSystemPrompt = $replaceGeminiSystemPrompt,
+    UseGeminiNonStreaming = $useGeminiNonStreaming
 WHERE Id = $id;";
             command.Parameters.AddWithValue("$id", provider.Id);
             command.Parameters.AddWithValue("$name", provider.Name);
@@ -289,6 +292,7 @@ WHERE Id = $id;";
             command.Parameters.AddWithValue("$useChatCompletions", provider.UseChatCompletions ? 1 : 0);
             command.Parameters.AddWithValue("$useGeminiNative", provider.UseGeminiNative ? 1 : 0);
             command.Parameters.AddWithValue("$replaceGeminiSystemPrompt", provider.ReplaceGeminiSystemPrompt ? 1 : 0);
+            command.Parameters.AddWithValue("$useGeminiNonStreaming", provider.UseGeminiNonStreaming ? 1 : 0);
             command.ExecuteNonQuery();
         }
     }
@@ -471,6 +475,10 @@ WHERE Id = $id AND ToolType = $toolType;";
             connection,
             "ReplaceGeminiSystemPrompt",
             "ALTER TABLE Providers ADD COLUMN ReplaceGeminiSystemPrompt INTEGER NOT NULL DEFAULT 0;");
+        EnsureProviderColumn(
+            connection,
+            "UseGeminiNonStreaming",
+            "ALTER TABLE Providers ADD COLUMN UseGeminiNonStreaming INTEGER NOT NULL DEFAULT 0;");
     }
 
     private static void EnsureProviderColumn(SqliteConnection connection, string columnName, string alterSql)
