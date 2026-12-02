@@ -53,6 +53,24 @@ internal static class ClaudeGeminiTransform
         }
         if (contents.Count == 0)
             throw new InvalidOperationException("Claude 请求没有可转换的消息内容");
+        // 先合并同轮并行结果，再拆开普通内容；anyrouter 会拒绝 functionResponse 与文本、媒体混放。
+        for (var i = 0; i < contents.Count; i++)
+        {
+            var content = contents[i]!.AsObject();
+            if (GetString(content, "role") != "user")
+                continue;
+            var parts = content["parts"]!.AsArray();
+            var toolResults = parts.Where(part => part?["functionResponse"] is not null).ToArray();
+            if (toolResults.Length == 0 || toolResults.Length == parts.Count)
+                continue;
+            content["parts"] = new JsonArray(toolResults.Select(part => part!.DeepClone()).ToArray());
+            contents.Insert(++i, new JsonObject
+            {
+                ["role"] = "user",
+                ["parts"] = new JsonArray(parts.Where(part => part?["functionResponse"] is null)
+                    .Select(part => part!.DeepClone()).ToArray())
+            });
+        }
         result["contents"] = contents;
         if (system.Count > 0)
             result["systemInstruction"] = new JsonObject { ["parts"] = system };

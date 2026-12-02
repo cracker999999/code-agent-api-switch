@@ -50,6 +50,12 @@
 - **AND** 后续 tool_result 按 ID 还原 functionResponse.name 和上游 ID，相邻 user 消息中的工具结果合并发送
 - **AND** 合成的 Claude ID 不发送给 Gemini，错误工具结果保留 error 信息
 
+#### Scenario: 工具结果与普通内容混合
+- **WHEN** 同一条或相邻的 user 消息中同时包含工具结果与文本、图片或文档，或工具结果之后带有 system 提示
+- **THEN** 系统先收齐同轮并行工具结果，单独放入一条 user 消息，再将普通内容放入另一条 user 消息，避免 functionResponse 与普通内容混放触发上游 400
+- **AND** 保留各组内的原有顺序、工具 ID、签名、错误信息和媒体内容，不修改调用方请求
+- **AND** 历史中的每一轮均执行相同拆分，纯文本、纯工具结果和 model 消息保持原有转换行为
+
 #### Scenario: 签名历史
 - **WHEN** 同一供应商和模型的历史工具调用仍在缓存中
 - **THEN** 参数未改变时系统原样回传对应的 Gemini 工具 part

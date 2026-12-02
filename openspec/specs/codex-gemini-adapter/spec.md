@@ -55,6 +55,7 @@
 - **WHEN** 客户端回传工具调用及对应结果
 - **THEN** 系统以 call_id 关联 functionCall/functionResponse，未变更的调用原样回传参数、上游 ID 和 thoughtSignature
 - **AND** 参数变化时不复用旧签名，缓存丢失或切换供应商时沿用已有 Gemini 3/4 历史兼容规则
+- **AND** 同轮工具结果与后续用户文本、媒体分别放入独立的 user 消息，保留并行结果配对，避免 functionResponse 与普通内容混放
 
 #### Scenario: 完整工具交付
 - **WHEN** Gemini 返回工具调用

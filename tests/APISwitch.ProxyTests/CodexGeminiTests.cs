@@ -161,6 +161,16 @@ internal static partial class Program
         var results = replay["contents"]!.AsArray().Last()!["parts"]!.AsArray();
         Assert(results.Count == 4 && results[0]!["functionResponse"]!["id"]!.GetValue<string>() == "read-id" &&
             replay["tools"]![0]!["functionDeclarations"]!.AsArray().Count == 5, "并行结果配对或动态发现工具丢失");
+        var followUp = body.DeepClone().AsObject();
+        followUp["input"]!.AsArray().Add(Json("""{"role":"user","content":"继续根据工具结果回答"}"""));
+        var followUpBefore = followUp.ToJsonString();
+        var continued = CodexGeminiTransform.ToGenerateContent(followUp, store, "scope").Request.Body["contents"]!.AsArray();
+        Assert(JsonNode.DeepEquals(continued[continued.Count - 2]!["parts"], results) &&
+            continued.Last()!["role"]!.GetValue<string>() == "user" &&
+            continued.Last()!["parts"]!.AsArray().Count == 1 &&
+            continued.Last()!["parts"]![0]!["text"]!.GetValue<string>() == "继续根据工具结果回答" &&
+            followUpBefore == followUp.ToJsonString(),
+            "Codex 工具结果后的用户文字必须单独发送，保留全部并行结果且不修改原请求");
         var uncached = CodexGeminiTransform.ToGenerateContent(body, new GeminiToolCallStore(), "other").Request.Body;
         Assert(uncached["contents"]!.AsArray().SelectMany(c => c!["parts"]!.AsArray()).Where(p => p!["functionCall"] is not null)
             .All(p => p!["thoughtSignature"]!.GetValue<string>() == "skip_thought_signature_validator"), "重启或切换供应商后的工具历史不兼容");

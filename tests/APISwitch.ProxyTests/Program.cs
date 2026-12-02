@@ -253,6 +253,33 @@ internal static partial class Program
         Assert(results[0]!["functionResponse"]!["response"]!["error"] is not null, "工具错误信息丢失");
         Assert(results[0]!["functionResponse"]!["id"]!.GetValue<string>() == "upstream-call", "functionResponse 应匹配真实 ID");
         Assert(results[1]!["functionResponse"]!["id"] is null, "functionResponse 不应发送合成 ID");
+        foreach (var inline in new[] { false, true })
+        {
+            var mixed = body.DeepClone().AsObject();
+            var messages = mixed["messages"]!.AsArray();
+            messages[2]!["content"]![0]!["content"] = JsonNode.Parse("""
+                [{"type":"text","text":"result"},
+                 {"type":"image","source":{"type":"base64","media_type":"image/png","data":"aGVsbG8="}}]
+                """);
+            var note = Json("""{"type":"text","text":"继续根据工具结果回答"}""");
+            if (inline)
+                messages[2]!["content"]!.AsArray().Add(note);
+            else
+                messages.Insert(3, new JsonObject { ["role"] = "user", ["content"] = new JsonArray(note) });
+            messages.Add(Json("""{"role":"system","content":"补充说明"}"""));
+            var before = mixed.ToJsonString();
+            var separated = ClaudeGeminiTransform.ToGenerateContent(mixed, store, "provider/model").Body["contents"]!.AsArray();
+            Assert(separated.Count == 4 && JsonNode.DeepEquals(separated[2]!["parts"], results),
+                "同条或相邻消息夹杂文字、媒体时，并行工具结果必须完整合并，保留 ID 和错误内容");
+            var ordinary = separated[3]!["parts"]!.AsArray();
+            Assert(separated[2]!["role"]!.GetValue<string>() == "user" && separated[3]!["role"]!.GetValue<string>() == "user" &&
+                ordinary.Count == 3 && ordinary[0]!["inlineData"]!["data"]!.GetValue<string>() == "aGVsbG8=" &&
+                ordinary[1]!["text"]!.GetValue<string>() == "继续根据工具结果回答" &&
+                ordinary[2]!["text"]!.GetValue<string>() == "补充说明",
+                "工具媒体、用户文字和后置系统提示必须按原顺序放入独立 user 消息，不能与 functionResponse 混放");
+            Assert(JsonNode.DeepEquals(separated[1], converted["contents"]![1]) && before == mixed.ToJsonString(),
+                "拆分工具结果不能改变历史模型调用、签名或调用方请求");
+        }
         foreach (var model in new[] { "gemini-3-flash-preview", "gemini-4-neon", "models/gemini-4-carbon" })
         {
             var replay = body.DeepClone().AsObject();
