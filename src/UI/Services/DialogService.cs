@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Media;
 
 namespace APISwitch.UI.Services;
 
@@ -29,7 +30,13 @@ internal static class DialogService
         var okButton = new Button
         {
             Content = "确认",
-            MinWidth = 80,
+            MinWidth = 78,
+            Height = 32,
+            CornerRadius = new CornerRadius(7),
+            Background = new SolidColorBrush(Color.Parse("#457FE4")),
+            BorderBrush = new SolidColorBrush(Color.Parse("#457FE4")),
+            Foreground = Brushes.White,
+            FontWeight = FontWeight.SemiBold,
             HorizontalAlignment = HorizontalAlignment.Right,
             HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center
@@ -38,7 +45,13 @@ internal static class DialogService
         var cancelButton = new Button
         {
             Content = "取消",
-            MinWidth = 80,
+            MinWidth = 78,
+            Height = 32,
+            CornerRadius = new CornerRadius(7),
+            Background = Brushes.White,
+            BorderBrush = new SolidColorBrush(Color.Parse("#E6EDF5")),
+            BorderThickness = new Thickness(1),
+            Foreground = new SolidColorBrush(Color.Parse("#5A677A")),
             IsVisible = showCancel,
             Margin = new Thickness(8, 0, 0, 0),
             HorizontalContentAlignment = HorizontalAlignment.Center,
@@ -58,15 +71,17 @@ internal static class DialogService
 
         var panel = new StackPanel
         {
-            Spacing = 14,
-            Margin = new Thickness(20),
+            Spacing = 16,
+            Margin = new Thickness(22, 20),
             Children =
             {
                 new SelectableTextBlock
                 {
                     Text = message,
-                    TextWrapping = global::Avalonia.Media.TextWrapping.Wrap,
-                    MaxWidth = 420
+                    FontSize = 13,
+                    Foreground = new SolidColorBrush(Color.Parse("#1A2332")),
+                    TextWrapping = TextWrapping.Wrap,
+                    MaxWidth = 440
                 },
                 buttons
             }
@@ -78,6 +93,7 @@ internal static class DialogService
             Width = 500,
             SizeToContent = SizeToContent.Height,
             CanResize = false,
+            Background = new SolidColorBrush(Color.Parse("#F5F7FB")),
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Content = panel
         };

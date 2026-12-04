@@ -1,0 +1,535 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:models="clr-namespace:APISwitch.Models;assembly=Core"
+             xmlns:ctxt="clr-namespace:ColorTextBlock.Avalonia;assembly=ColorTextBlock.Avalonia"
+             xmlns:mdc="clr-namespace:Markdown.Avalonia.Controls;assembly=Markdown.Avalonia"
+             x:Class="APISwitch.UI.Views.SessionView"
+             Background="#F5F7FB">
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="{x:Type models:PlanMessageView}">
+      <Border Background="#F7F8FA"
+              BorderBrush="#E6EDF5"
+              BorderThickness="1"
+              CornerRadius="10"
+              Padding="12,10"
+              Margin="0,0,0,10"
+              MaxWidth="520"
+              HorizontalAlignment="Left"
+              ToolTip.Tip="{Binding TimestampText}">
+        <StackPanel>
+          <StackPanel.Styles>
+            <Style Selector="SelectableTextBlock">
+              <Setter Property="FontFamily" Value="Consolas, Menlo, monospace" />
+              <Setter Property="FontSize" Value="12.5" />
+              <Setter Property="Foreground" Value="#1A2332" />
+              <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+            <Style Selector="SelectableTextBlock.in-progress">
+              <Setter Property="Foreground" Value="#3166C4" />
+              <Setter Property="FontWeight" Value="Bold" />
+            </Style>
+          </StackPanel.Styles>
+          <SelectableTextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+          <Grid ColumnDefinitions="18,*" IsVisible="{Binding HasExplanation}" Margin="0,2,0,4">
+            <TextBlock Text="└" FontFamily="Consolas, Menlo, monospace" FontSize="12.5" Foreground="#8A97AA" />
+            <SelectableTextBlock Grid.Column="1" Text="{Binding Content}" FontStyle="Italic" Foreground="#5A677A" />
+          </Grid>
+          <ItemsControl ItemsSource="{Binding Steps}" Margin="16,2,0,0">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Grid ColumnDefinitions="18,*" Margin="0,1">
+                  <TextBlock Text="{Binding Marker}" FontSize="12.5" Foreground="#5A677A" AutomationProperties.Name="{Binding Status}" />
+                  <SelectableTextBlock Grid.Column="1" Text="{Binding Step}" Classes.in-progress="{Binding IsInProgress}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
+  <UserControl.Styles>
+    <Style Selector="Button.tab-btn">
+      <Setter Property="Height" Value="30" />
+      <Setter Property="MinWidth" Value="96" />
+      <Setter Property="Padding" Value="14,0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Foreground" Value="#5A677A" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.tab-btn:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#F7FAFE" />
+      <Setter Property="Foreground" Value="#1A2332" />
+    </Style>
+    <Style Selector="Button.tab-btn.selected">
+      <Setter Property="Background" Value="White" />
+      <Setter Property="BorderBrush" Value="#E6EDF5" />
+      <Setter Property="Foreground" Value="#3166C4" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.tab-btn.selected:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="White" />
+      <Setter Property="BorderBrush" Value="#E6EDF5" />
+      <Setter Property="Foreground" Value="#3166C4" />
+    </Style>
+
+    <Style Selector="Button.sess-act">
+      <Setter Property="Height" Value="28" />
+      <Setter Property="MinWidth" Value="54" />
+      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Background" Value="White" />
+      <Setter Property="BorderBrush" Value="#E6EDF5" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Foreground" Value="#5A677A" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.sess-act.primary">
+      <Setter Property="Background" Value="#457FE4" />
+      <Setter Property="BorderBrush" Value="#457FE4" />
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.sess-act.danger">
+      <Setter Property="BorderBrush" Value="#F9CFD3" />
+      <Setter Property="Foreground" Value="#D94854" />
+    </Style>
+
+    <Style Selector="Button.path-link">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="FontFamily" Value="Consolas, Menlo, monospace" />
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="Foreground" Value="#5A677A" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+
+    <Style Selector="SelectableTextBlock.session-id">
+      <Setter Property="Foreground" Value="#3166C4" />
+      <Setter Property="FontFamily" Value="Consolas, Menlo, monospace" />
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+      <Setter Property="TextDecorations" Value="Underline" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="MaxWidth" Value="280" />
+    </Style>
+
+    <Style Selector="ItemsControl#SessionGroupsItemsControl > ContentPresenter">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="ItemsControl#MessagesItemsControl > ContentPresenter">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+    </Style>
+
+    <Style Selector="Expander.session-group-expander">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Margin" Value="0,0,0,4" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="Expander.session-group-expander /template/ Border#ExpanderContent">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="Expander.session-group-expander:down /template/ Border#ExpanderContent">
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="Expander.session-group-expander /template/ ToggleButton#ExpanderHeader">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Padding" Value="0,5,2,3" />
+      <Setter Property="Margin" Value="-4,0,0,0" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="FlowDirection" Value="RightToLeft" />
+    </Style>
+    <Style Selector="Expander.session-group-expander /template/ ToggleButton#ExpanderHeader /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="FlowDirection" Value="LeftToRight" />
+      <Setter Property="Margin" Value="0" />
+    </Style>
+    <Style Selector="Expander.session-group-expander /template/ ToggleButton#ExpanderHeader:pointerover /template/ Border#ToggleButtonBackground">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Expander.session-group-expander /template/ ToggleButton#ExpanderHeader:pointerover">
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Expander.session-group-expander /template/ ToggleButton#ExpanderHeader /template/ Border#ExpandCollapseChevronBorder">
+      <Setter Property="Margin" Value="0,0,4,0" />
+      <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+      <Setter Property="RenderTransform" Value="scale(0.75)" />
+    </Style>
+
+    <Style Selector="TextBlock.session-group-title">
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="#8A97AA" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style Selector="ListBox.session-items">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+    </Style>
+    <Style Selector="ListBox.session-items /template/ Border#border">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+
+    <Style Selector="ToggleButton.subagent-toggle">
+      <Setter Property="Width" Value="18" />
+      <Setter Property="Height" Value="18" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground" Value="#8A97AA" />
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Content" Value="▶" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="Transparent">
+            <ContentPresenter Content="{TemplateBinding Content}"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="ToggleButton.subagent-toggle:pointerover">
+      <Setter Property="Foreground" Value="#3166C4" />
+    </Style>
+    <Style Selector="ToggleButton.subagent-toggle:checked">
+      <Setter Property="Content" Value="▼" />
+    </Style>
+
+    <!-- 晴空冰川 Markdown 样式（覆盖 MarkdownStyle.GithubLike 默认脏灰块与紫蓝行内代码） -->
+    <Style Selector=".Markdown_Avalonia_MarkdownViewer ctxt|CCode">
+      <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, monospace" />
+      <Setter Property="Foreground" Value="#2854A3" />
+      <Setter Property="Background" Value="#EBF3FE" />
+    </Style>
+    <Style Selector=".Markdown_Avalonia_MarkdownViewer Border.CodeBlock">
+      <Setter Property="Background" Value="#FFFFFF" />
+      <Setter Property="BorderBrush" Value="#DCE6F4" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="12,9" />
+      <Setter Property="Margin" Value="0,6,0,8" />
+    </Style>
+    <Style Selector=".Markdown_Avalonia_MarkdownViewer TextBlock.CodeBlock">
+      <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, monospace" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="#1A2332" />
+    </Style>
+    <Style Selector=".Markdown_Avalonia_MarkdownViewer ctxt|CTextBlock.Heading1">
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="Foreground" Value="#15253E" />
+      <Setter Property="Margin" Value="0,10,0,4" />
+    </Style>
+    <Style Selector=".Markdown_Avalonia_MarkdownViewer ctxt|CTextBlock.Heading2">
+      <Setter Property="FontSize" Value="14.5" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="Foreground" Value="#15253E" />
+      <Setter Property="Margin" Value="0,9,0,4" />
+    </Style>
+    <Style Selector=".Markdown_Avalonia_MarkdownViewer ctxt|CTextBlock.Heading3">
+      <Setter Property="FontSize" Value="13.5" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="#15253E" />
+      <Setter Property="Margin" Value="0,7,0,3" />
+    </Style>
+    <Style Selector=".Markdown_Avalonia_MarkdownViewer ctxt|CTextBlock.Heading4">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="#476287" />
+      <Setter Property="Margin" Value="0,6,0,2" />
+    </Style>
+    <Style Selector=".Markdown_Avalonia_MarkdownViewer Border.Blockquote">
+      <Setter Property="Background" Value="#F0F6FE" />
+      <Setter Property="BorderBrush" Value="#7BA9EF" />
+      <Setter Property="BorderThickness" Value="3,0,0,0" />
+      <Setter Property="CornerRadius" Value="0,6,6,0" />
+      <Setter Property="Padding" Value="10,6" />
+      <Setter Property="Margin" Value="0,4,0,8" />
+    </Style>
+    <Style Selector=".Markdown_Avalonia_MarkdownViewer ctxt|CHyperlink">
+      <Setter Property="Foreground" Value="#3166C4" />
+    </Style>
+    <Style Selector=".Markdown_Avalonia_MarkdownViewer ctxt|CHyperlink:pointerover">
+      <Setter Property="Foreground" Value="#224EA0" />
+    </Style>
+    <Style Selector=".Markdown_Avalonia_MarkdownViewer Border.Table">
+      <Setter Property="BorderBrush" Value="#DCE6F4" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Background" Value="#FFFFFF" />
+      <Setter Property="Margin" Value="0,6,0,8" />
+    </Style>
+    <Style Selector=".Markdown_Avalonia_MarkdownViewer Grid.Table > Border">
+      <Setter Property="BorderBrush" Value="#E6EDF5" />
+      <Setter Property="Padding" Value="8,5" />
+    </Style>
+    <Style Selector=".Markdown_Avalonia_MarkdownViewer mdc|Rule">
+      <Setter Property="Margin" Value="0,6" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,*">
+    <Border HorizontalAlignment="Left"
+            Margin="0,0,0,12"
+            Background="#ECF1F7"
+            BorderBrush="#E6EDF5"
+            BorderThickness="1"
+            CornerRadius="9"
+            Padding="3">
+      <StackPanel Orientation="Horizontal" Spacing="3">
+        <Button x:Name="CodexTabButton" Classes="tab-btn" Click="CodexTabButton_Click" Content="Codex" />
+        <Button x:Name="ClaudeTabButton" Classes="tab-btn" Click="ClaudeTabButton_Click" Content="Claude Code" />
+        <Button x:Name="GrokTabButton" Classes="tab-btn" Click="GrokTabButton_Click" Content="Grok" />
+      </StackPanel>
+    </Border>
+
+    <Grid Grid.Row="1" ColumnDefinitions="290,12,*">
+      <Border Background="White" BorderBrush="#E6EDF5" BorderThickness="1" CornerRadius="12">
+        <Grid RowDefinitions="Auto,Auto,*">
+          <Border BorderBrush="#EFF4F9" BorderThickness="0,0,0,1" Padding="14,11">
+            <TextBlock x:Name="SessionCountTextBlock"
+                       FontSize="13"
+                       FontWeight="SemiBold"
+                       Foreground="#5A677A"
+                       Text="会话列表 (0)" />
+          </Border>
+
+          <TextBox Grid.Row="1"
+                   x:Name="SessionSearchTextBox"
+                   Watermark="搜索会话..."
+                   Margin="10,10,10,8"
+                   Height="34"
+                   Padding="6,0,10,0"
+                   CornerRadius="8"
+                   Background="White"
+                   BorderBrush="#E6EDF5"
+                   VerticalContentAlignment="Center"
+                   TextChanged="SessionSearchTextBox_TextChanged">
+            <TextBox.InnerLeftContent>
+              <Path Data="M11,11 L15.5,15.5 M12,7 A5,5 0 1 1 2,7 A5,5 0 1 1 12,7 Z"
+                    Stroke="#8A97AA"
+                    StrokeThickness="1.5"
+                    StrokeLineCap="Round"
+                    Width="14"
+                    Height="14"
+                    Stretch="Uniform"
+                    Margin="10,0,0,0"
+                    VerticalAlignment="Center" />
+            </TextBox.InnerLeftContent>
+          </TextBox>
+
+          <Grid Grid.Row="2" Margin="10,0,10,10">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+              <ItemsControl x:Name="SessionGroupsItemsControl">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Expander Classes="session-group-expander" IsExpanded="{Binding IsExpanded, Mode=TwoWay}">
+                      <Expander.Header>
+                        <TextBlock Classes="session-group-title" Text="{Binding GroupName}" />
+                      </Expander.Header>
+                      <ListBox ItemsSource="{Binding Items}"
+                               Classes="session-items"
+                               Margin="0,6,0,0"
+                               SelectionChanged="SessionGroupListBox_SelectionChanged">
+                        <ListBox.ItemContainerTheme>
+                          <ControlTheme TargetType="ListBoxItem">
+                            <Setter Property="Margin" Value="2,0,2,6" />
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="FocusAdorner" Value="{x:Null}" />
+                            <Setter Property="IsVisible" Value="{Binding IsVisible}" />
+                            <Setter Property="Template">
+                              <ControlTemplate>
+                                <Border x:Name="ItemBorder"
+                                        Padding="10,9"
+                                        Background="#F7F9FC"
+                                        BorderBrush="Transparent"
+                                        BorderThickness="1"
+                                        CornerRadius="8">
+                                  <ContentPresenter Content="{TemplateBinding Content}"
+                                                    ContentTemplate="{TemplateBinding ContentTemplate}" />
+                                </Border>
+                              </ControlTemplate>
+                            </Setter>
+
+                            <Style Selector="^:pointerover /template/ Border#ItemBorder">
+                              <Setter Property="Background" Value="#EFF4FA" />
+                            </Style>
+                            <Style Selector="^:selected /template/ Border#ItemBorder">
+                              <Setter Property="Background" Value="#ECF4FE" />
+                              <Setter Property="BorderBrush" Value="#C3DBFA" />
+                            </Style>
+                          </ControlTheme>
+                        </ListBox.ItemContainerTheme>
+                        <ListBox.ItemTemplate>
+                          <DataTemplate>
+                            <Grid ColumnDefinitions="Auto,18,*,Auto" RowDefinitions="Auto,Auto">
+                              <Border Grid.RowSpan="2"
+                                      Width="{Binding IndentWidth}"
+                                      Background="Transparent" />
+                              <ToggleButton Grid.Column="1"
+                                            Classes="subagent-toggle"
+                                            VerticalAlignment="Top"
+                                            IsChecked="{Binding IsExpanded, Mode=OneWay}"
+                                            IsVisible="{Binding HasChildren}"
+                                            ToolTip.Tip="展开或收起 subagent"
+                                            Click="SubagentToggleButton_Click" />
+                              <TextBlock Grid.Column="2"
+                                         Text="{Binding Title}"
+                                         ToolTip.Tip="{Binding Title}"
+                                         FontSize="12.5"
+                                         FontWeight="SemiBold"
+                                         Foreground="#1A2332"
+                                         TextTrimming="CharacterEllipsis" />
+                              <TextBlock Grid.Column="3"
+                                         Margin="8,0,0,0"
+                                         Text="{Binding FileSize}"
+                                         FontSize="11"
+                                         Foreground="#8A97AA"
+                                         VerticalAlignment="Center"
+                                         HorizontalAlignment="Right" />
+                              <TextBlock Grid.Row="1"
+                                         Grid.Column="2"
+                                         Grid.ColumnSpan="2"
+                                         Margin="0,4,0,0"
+                                         FontSize="11.5"
+                                         Text="{Binding SecondaryText}"
+                                         Foreground="#8A97AA" />
+                            </Grid>
+                          </DataTemplate>
+                        </ListBox.ItemTemplate>
+                      </ListBox>
+                    </Expander>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+
+            <TextBlock x:Name="SessionEmptyTextBlock"
+                       Text="暂无会话"
+                       FontSize="13"
+                       Foreground="#8A97AA"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       IsVisible="False" />
+          </Grid>
+        </Grid>
+      </Border>
+
+      <Border Grid.Column="2" Background="White" BorderBrush="#E6EDF5" BorderThickness="1" CornerRadius="12">
+        <Grid RowDefinitions="Auto,*">
+          <Border Background="#F7F9FC"
+                  BorderBrush="#EFF4F9"
+                  BorderThickness="0,0,0,1"
+                  CornerRadius="11,11,0,0"
+                  Padding="14,11">
+            <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock x:Name="SessionTitleTextBlock"
+                           Text="请选择左侧会话"
+                           FontSize="14"
+                           FontWeight="SemiBold"
+                           Foreground="#1A2332"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+                <SelectableTextBlock x:Name="SessionIdTextBlock"
+                                     Grid.Column="1"
+                                     Margin="8,0,0,0"
+                                     RenderTransformOrigin="0,0.5"
+                                     Classes="session-id"
+                                     Tapped="SessionIdTextBlock_Tapped"
+                                     IsVisible="False">
+                  <SelectableTextBlock.RenderTransform>
+                    <TranslateTransform X="-10" />
+                  </SelectableTextBlock.RenderTransform>
+                </SelectableTextBlock>
+              </Grid>
+
+              <StackPanel x:Name="SessionActionPanel"
+                          Grid.RowSpan="2"
+                          Grid.Column="1"
+                          Margin="10,0,0,0"
+                          VerticalAlignment="Center"
+                          Orientation="Horizontal"
+                          Spacing="6"
+                          IsVisible="False">
+                <Button x:Name="ResumeSessionButton"
+                        Classes="sess-act primary"
+                        Click="ResumeSessionButton_Click"
+                        Content="恢复" />
+                <Button x:Name="CleanSessionButton"
+                        Classes="sess-act"
+                        IsVisible="False"
+                        Click="CleanSessionButton_Click"
+                        Content="清洗" />
+                <Button x:Name="DeleteSessionButton"
+                        Classes="sess-act danger"
+                        Click="DeleteSessionButton_Click"
+                        Content="删除" />
+              </StackPanel>
+
+              <Button x:Name="SessionProjectPathButton"
+                      Grid.Row="1"
+                      Classes="path-link"
+                      Margin="0,5,0,0"
+                      Click="SessionProjectPathButton_Click"
+                      IsVisible="False" />
+            </Grid>
+          </Border>
+
+          <ScrollViewer x:Name="MessagesScrollViewer"
+                        Grid.Row="1"
+                        VerticalScrollBarVisibility="Auto"
+                        HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl x:Name="MessagesItemsControl" Margin="14,12,14,14">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <VirtualizingStackPanel />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
+          </ScrollViewer>
+        </Grid>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

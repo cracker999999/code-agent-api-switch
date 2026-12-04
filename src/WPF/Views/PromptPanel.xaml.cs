@@ -5,20 +5,28 @@ using WPF.Services;
 
 namespace WPF.Views;
 
-public partial class PromptWindow : Window
+public partial class PromptPanel : System.Windows.Controls.UserControl
 {
     private readonly DatabaseService _databaseService;
 
-    public PromptWindow(DatabaseService databaseService)
+    public PromptPanel(DatabaseService databaseService)
     {
         _databaseService = databaseService;
         InitializeComponent();
         LoadPrompts();
     }
 
+    private Window? OwnerWindow => Window.GetWindow(this);
+
+    public void DisposeView()
+    {
+        PromptItemsControl.ItemsSource = null;
+        Content = null;
+    }
+
     private void AddPromptButton_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new PromptDialog { Owner = this };
+        var dialog = new PromptDialog { Owner = OwnerWindow };
         if (dialog.ShowDialog() != true)
         {
             return;
@@ -35,7 +43,7 @@ public partial class PromptWindow : Window
             return;
         }
 
-        var dialog = new PromptDialog(prompt.Content) { Owner = this };
+        var dialog = new PromptDialog(prompt.Content) { Owner = OwnerWindow };
         if (dialog.ShowDialog() != true)
         {
             return;
@@ -48,12 +56,12 @@ public partial class PromptWindow : Window
 
     private void DeletePromptButton_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not FrameworkElement { DataContext: PromptItem prompt })
+        if (sender is not FrameworkElement { DataContext: PromptItem prompt } || OwnerWindow is not { } owner)
         {
             return;
         }
 
-        if (!DialogService.Confirm(this, "删除确认", "确认删除这条 Prompt 吗？"))
+        if (!DialogService.Confirm(owner, "删除确认", "确认删除这条 Prompt 吗？"))
         {
             return;
         }
@@ -75,7 +83,7 @@ public partial class PromptWindow : Window
         }
         catch (Exception ex)
         {
-            DialogService.ShowError(this, "错误", $"复制失败：{ex.Message}");
+            DialogService.ShowError(OwnerWindow, "错误", $"复制失败：{ex.Message}");
         }
     }
 

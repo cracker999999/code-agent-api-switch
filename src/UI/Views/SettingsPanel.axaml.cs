@@ -7,22 +7,39 @@ using Avalonia.Interactivity;
 
 namespace APISwitch.UI.Views;
 
-public partial class SettingsDialog : Window
+public partial class SettingsPanel : UserControl
 {
-    private readonly AppSettingsService _settingsService;
+    private readonly AppSettingsService? _settingsService;
+    private readonly Action<AppSettings>? _onSaved;
 
-    public SettingsDialog(AppSettingsService settingsService)
+    public SettingsPanel()
+    {
+        InitializeComponent();
+    }
+
+    public SettingsPanel(AppSettingsService settingsService, Action<AppSettings>? onSaved = null)
     {
         InitializeComponent();
         _settingsService = settingsService;
-
-        var current = _settingsService.Load();
-        ApplyToInputs(current);
+        _onSaved = onSaved;
+        ApplyToInputs(_settingsService.Load());
     }
 
-    private async void ConfirmButton_Click(object? sender, RoutedEventArgs e)
+    private Window? OwnerWindow => TopLevel.GetTopLevel(this) as Window;
+
+    public void DisposeView()
     {
-        // 输入空白时,AppSettingsService.Save 内部会回退到默认值,这里不强校验。
+        Content = null;
+    }
+
+    private async void SaveButton_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_settingsService is null)
+        {
+            return;
+        }
+
+        // 输入空白时，AppSettingsService.Save 内部会回退到默认值，这里不强校验。
         var settings = new AppSettings
         {
             CodexTestModel = CodexTestModelTextBox.Text ?? string.Empty,
@@ -42,41 +59,34 @@ public partial class SettingsDialog : Window
         try
         {
             _settingsService.Save(settings);
-            Close(true);
+            var reloaded = _settingsService.Load();
+            ApplyToInputs(reloaded);
+            _onSaved?.Invoke(reloaded);
+            if (OwnerWindow is { } owner)
+            {
+                await DialogService.ShowInfoAsync(owner, "保存成功", "全局测试配置已保存。");
+            }
         }
         catch (Exception ex)
         {
-            await DialogService.ShowErrorAsync(this, "错误", $"保存设置失败：{ex.Message}");
+            if (OwnerWindow is { } owner)
+            {
+                await DialogService.ShowErrorAsync(owner, "错误", $"保存设置失败：{ex.Message}");
+            }
         }
-    }
-
-    private void CancelButton_Click(object? sender, RoutedEventArgs e)
-    {
-        Close(false);
     }
 
     private void RestoreDefaultsButton_Click(object? sender, RoutedEventArgs e)
     {
-        // 只覆盖输入框,不写库;用户需点"确认"才生效。
+        // 只覆盖输入框，不写库；用户需点“保存”才生效。
         ApplyToInputs(AppSettings.CreateDefault());
     }
 
-    private void OpenCodexConfigDirectoryButton_Click(object? sender, RoutedEventArgs e)
-    {
-        OpenConfigDirectory(".codex");
-    }
+    private void OpenCodexConfigDirectoryButton_Click(object? sender, RoutedEventArgs e) => _ = OpenConfigDirectoryAsync(".codex");
+    private void OpenClaudeConfigDirectoryButton_Click(object? sender, RoutedEventArgs e) => _ = OpenConfigDirectoryAsync(".claude");
+    private void OpenGrokConfigDirectoryButton_Click(object? sender, RoutedEventArgs e) => _ = OpenConfigDirectoryAsync(".grok");
 
-    private void OpenClaudeConfigDirectoryButton_Click(object? sender, RoutedEventArgs e)
-    {
-        OpenConfigDirectory(".claude");
-    }
-
-    private void OpenGrokConfigDirectoryButton_Click(object? sender, RoutedEventArgs e)
-    {
-        OpenConfigDirectory(".grok");
-    }
-
-    private async void OpenConfigDirectory(string directoryName)
+    private async Task OpenConfigDirectoryAsync(string directoryName)
     {
         try
         {
@@ -87,7 +97,7 @@ public partial class SettingsDialog : Window
             Directory.CreateDirectory(targetDirectory);
 
             var result = ShellLauncher.OpenDirectory(targetDirectory);
-            if (result.Status == OpenDirectoryStatus.Ok)
+            if (result.Status == OpenDirectoryStatus.Ok || OwnerWindow is not { } owner)
             {
                 return;
             }
@@ -95,11 +105,14 @@ public partial class SettingsDialog : Window
             var message = result.Status == OpenDirectoryStatus.NotFound
                 ? "目录不存在或无法访问"
                 : $"打开目录失败：{result.ErrorMessage}";
-            await DialogService.ShowErrorAsync(this, "错误", message);
+            await DialogService.ShowErrorAsync(owner, "错误", message);
         }
         catch (Exception ex)
         {
-            await DialogService.ShowErrorAsync(this, "错误", $"打开目录失败：{ex.Message}");
+            if (OwnerWindow is { } owner)
+            {
+                await DialogService.ShowErrorAsync(owner, "错误", $"打开目录失败：{ex.Message}");
+            }
         }
     }
 

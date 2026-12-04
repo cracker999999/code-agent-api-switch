@@ -5,214 +5,518 @@
         x:Class="APISwitch.UI.MainWindow"
         Title="APISwitch"
         Icon="/Assets/app.ico"
-        Width="884"
-        Height="600"
-        MinWidth="720"
-        MinHeight="460"
+        Width="960"
+        Height="650"
+        MinWidth="780"
+        MinHeight="500"
+        Background="{StaticResource WinCanvasBrush}"
+        KeyDown="MainWindow_KeyDown"
         WindowStartupLocation="CenterScreen">
   <Window.Styles>
-    <Style Selector="Button.tab">
-      <Setter Property="Width" Value="120" />
-      <Setter Property="Height" Value="36" />
-      <Setter Property="Background" Value="White" />
-      <Setter Property="BorderBrush" Value="#D1D5DB" />
+    <Style Selector="Button.rail-btn">
+      <Setter Property="Width" Value="52" />
+      <Setter Property="Height" Value="50" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="Foreground" Value="#111827" />
-      <Setter Property="FontSize" Value="14" />
-      <Setter Property="CornerRadius" Value="10" />
-      <Setter Property="Padding" Value="14,8" />
+      <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Cursor" Value="Hand" />
     </Style>
-    <Style Selector="Border.provider-card">
-      <Setter Property="BorderBrush" Value="#D1D5DB" />
+    <Style Selector="Button.rail-btn:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource WinHoverBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.rail-btn.selected">
+      <Setter Property="Background" Value="{StaticResource AccentSoftBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource AccentBorderBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource AccentTextBrush}" />
+    </Style>
+    <Style Selector="Button.rail-btn.selected:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource AccentSoftBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource AccentBorderBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource AccentTextBrush}" />
+    </Style>
+
+    <Style Selector="Button.route-tile">
+      <Setter Property="Background" Value="{StaticResource WinSurfaceBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource BorderDefaultBrush}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="10" />
-      <Setter Property="Background" Value="White" />
-      <Setter Property="Padding" Value="12" />
+      <Setter Property="Padding" Value="12,9" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Stretch" />
+      <Setter Property="Cursor" Value="Hand" />
     </Style>
-    <Style Selector="Border.provider-card.active">
-      <Setter Property="BorderBrush" Value="#2563EB" />
-      <Setter Property="BorderThickness" Value="2" />
+    <Style Selector="Button.route-tile:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource WinSoftBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource BorderStrongBrush}" />
     </Style>
+    <Style Selector="Button.route-tile.selected">
+      <Setter Property="Background" Value="{StaticResource HeroSoftBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource HeroBorderBrush}" />
+    </Style>
+    <Style Selector="Button.route-tile.selected:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource HeroSoftBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource HeroBorderBrush}" />
+    </Style>
+
+    <Style Selector="Border.provider-card">
+      <Setter Property="Background" Value="{StaticResource WinSurfaceBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource BorderDefaultBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="9,11,13,11" />
+    </Style>
+    <Style Selector="Border.provider-card:pointerover">
+      <Setter Property="Background" Value="{StaticResource WinSoftBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource BorderStrongBrush}" />
+    </Style>
+
     <Style Selector="Button.link-button">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderBrush" Value="Transparent" />
       <Setter Property="Padding" Value="0" />
       <Setter Property="HorizontalAlignment" Value="Left" />
-      <Setter Property="Foreground" Value="#2563EB" />
+      <Setter Property="FontFamily" Value="Consolas, Menlo, monospace" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+      <Setter Property="Cursor" Value="Hand" />
     </Style>
-    <Style Selector="Button.action-btn">
-      <Setter Property="Margin" Value="8,0,0,0" />
-      <Setter Property="Height" Value="30" />
-      <Setter Property="Padding" Value="10,0" />
-      <Setter Property="HorizontalContentAlignment" Value="Center" />
-      <Setter Property="VerticalContentAlignment" Value="Center" />
-    </Style>
-    <Style Selector="Button.header-action">
-      <Setter Property="Height" Value="38" />
-      <Setter Property="Padding" Value="16,0" />
-      <Setter Property="CornerRadius" Value="8" />
-      <Setter Property="Background" Value="#D1D5DB" />
-      <Setter Property="BorderBrush" Value="#D1D5DB" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="HorizontalContentAlignment" Value="Center" />
-      <Setter Property="VerticalContentAlignment" Value="Center" />
-    </Style>
-    <Style Selector="Button.plus-action">
-      <Setter Property="Width" Value="38" />
-      <Setter Property="Height" Value="38" />
-      <Setter Property="Padding" Value="0" />
-      <Setter Property="CornerRadius" Value="8" />
-      <Setter Property="Background" Value="#D1D5DB" />
-      <Setter Property="BorderBrush" Value="#D1D5DB" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="HorizontalContentAlignment" Value="Center" />
-      <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Style Selector="Button.link-button:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource AccentTextBrush}" />
     </Style>
   </Window.Styles>
 
-  <Grid Margin="16" Background="#F3F4F6" RowDefinitions="Auto,Auto,*">
-    <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,12">
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <Button x:Name="CodexTabButton" Classes="tab" Click="CodexTabButton_Click" Content="Codex" />
-        <Button x:Name="ClaudeTabButton" Classes="tab" Click="ClaudeTabButton_Click" Content="Claude Code" />
-        <Button x:Name="GrokTabButton" Classes="tab" Click="GrokTabButton_Click" Content="Grok" />
-      </StackPanel>
+  <Grid ColumnDefinitions="70,*">
+    <!-- ==================== 左侧 70px 极简导轨 ==================== -->
+    <Border Grid.Column="0"
+            Background="{StaticResource WinSurfaceBrush}"
+            BorderBrush="{StaticResource BorderDefaultBrush}"
+            BorderThickness="0,0,1,0"
+            Padding="8,14,8,12">
+      <Grid>
+        <StackPanel VerticalAlignment="Top" Spacing="6">
+          <Button x:Name="RailProvidersButton"
+                  Classes="rail-btn"
+                  ToolTip.Tip="供应商线路"
+                  Click="RailProvidersButton_Click">
+            <StackPanel HorizontalAlignment="Center" Spacing="4">
+              <Path Data="M3,4 H17 A1.5,1.5 0 0 1 18.5,5.5 V8.5 A1.5,1.5 0 0 1 17,10 H3 A1.5,1.5 0 0 1 1.5,8.5 V5.5 A1.5,1.5 0 0 1 3,4 Z M3,12.5 H17 A1.5,1.5 0 0 1 18.5,14 V17 A1.5,1.5 0 0 1 17,18.5 H3 A1.5,1.5 0 0 1 1.5,17 V14 A1.5,1.5 0 0 1 3,12.5 Z"
+                    Stroke="{Binding $parent[Button].Foreground}"
+                    StrokeThickness="1.5"
+                    Width="17"
+                    Height="17"
+                    Stretch="Uniform"
+                    HorizontalAlignment="Center" />
+              <TextBlock Text="线路" FontSize="11" HorizontalAlignment="Center" />
+            </StackPanel>
+          </Button>
 
-      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-        <Button x:Name="SessionManagerButton" Classes="header-action" Click="SessionManagerButton_Click" Content="会话管理" />
-        <Button x:Name="PromptButton" Classes="header-action" Click="PromptButton_Click" Content="Prompt" />
-        <Button x:Name="SettingsButton" Classes="plus-action" Click="SettingsButton_Click" ToolTip.Tip="设置" FontSize="18" Content="⚙" />
-        <Button x:Name="AddProviderButton" Classes="plus-action" Click="AddProviderButton_Click">
-          <Grid Width="14" Height="14">
-            <Border Width="14"
-                    Height="2"
-                    Background="#111827"
-                    CornerRadius="1"
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center" />
-            <Border Width="2"
-                    Height="14"
-                    Background="#111827"
-                    CornerRadius="1"
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center" />
-          </Grid>
-        </Button>
-      </StackPanel>
-    </Grid>
+          <Button x:Name="RailSessionsButton"
+                  Classes="rail-btn"
+                  ToolTip.Tip="会话管理"
+                  Click="RailSessionsButton_Click">
+            <StackPanel HorizontalAlignment="Center" Spacing="4">
+              <Path Data="M18,12.5 A1.8,1.8 0 0 1 16.2,14.3 H6.2 L2.5,18 V4.3 A1.8,1.8 0 0 1 4.3,2.5 H16.2 A1.8,1.8 0 0 1 18,4.3 Z"
+                    Stroke="{Binding $parent[Button].Foreground}"
+                    StrokeThickness="1.5"
+                    StrokeJoin="Round"
+                    Width="17"
+                    Height="17"
+                    Stretch="Uniform"
+                    HorizontalAlignment="Center" />
+              <TextBlock Text="会话" FontSize="11" HorizontalAlignment="Center" />
+            </StackPanel>
+          </Button>
 
-    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
-      <TextBox x:Name="SearchTextBox"
-               Watermark="搜索供应商..."
-               Height="36"
-               Padding="12,8"
-               CornerRadius="8"
-               VerticalContentAlignment="Center"
-               TextChanged="SearchTextBox_TextChanged" />
-      <Button Grid.Column="1"
-              Classes="header-action"
-              Height="36"
-              Margin="8,0,0,0"
-              Click="ModelSearchButton_Click"
-              Content="查找模型" />
-    </Grid>
+          <Button x:Name="RailPromptsButton"
+                  Classes="rail-btn"
+                  ToolTip.Tip="Prompt 收藏夹"
+                  Click="RailPromptsButton_Click">
+            <StackPanel HorizontalAlignment="Center" Spacing="4">
+              <Path Data="M15.5,18 L10,14 L4.5,18 V4.2 A1.7,1.7 0 0 1 6.2,2.5 H13.8 A1.7,1.7 0 0 1 15.5,4.2 Z"
+                    Stroke="{Binding $parent[Button].Foreground}"
+                    StrokeThickness="1.5"
+                    StrokeJoin="Round"
+                    Width="17"
+                    Height="17"
+                    Stretch="Uniform"
+                    HorizontalAlignment="Center" />
+              <TextBlock Text="Prompt" FontSize="11" HorizontalAlignment="Center" />
+            </StackPanel>
+          </Button>
 
-    <ScrollViewer x:Name="ProvidersScrollViewer"
-                  Grid.Row="2"
-                  VerticalScrollBarVisibility="Auto"
-                  HorizontalScrollBarVisibility="Hidden"
-                  Padding="0"
-                  Margin="0">
-      <ItemsControl x:Name="ProvidersItemsControl" Margin="0,0,4,0">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate DataType="models:Provider">
-            <Border x:Name="ProviderCard"
-                    Classes="provider-card"
-                    Classes.active="{Binding IsActive}"
-                    Margin="0,0,2,10"
-                    PointerPressed="ProviderCard_PointerPressed">
-              <Grid ColumnDefinitions="Auto,*,Auto">
-                <TextBlock Grid.Column="0"
-                           Text="☰"
-                           Margin="0,0,12,0"
-                           VerticalAlignment="Center"
-                           Foreground="#9CA3AF"
-                           FontSize="16"
-                           Cursor="Hand"
-                           PointerPressed="ProviderDragHandle_PointerPressed"
-                           PointerMoved="ProviderDragHandle_PointerMoved"
-                           PointerReleased="ProviderDragHandle_PointerReleased"
-                           PointerCaptureLost="ProviderDragHandle_PointerCaptureLost" />
+          <Button x:Name="RailModelsButton"
+                  Classes="rail-btn"
+                  ToolTip.Tip="全量查找模型"
+                  Click="RailModelsButton_Click">
+            <StackPanel HorizontalAlignment="Center" Spacing="4">
+              <Path Data="M10,2 L18,6 L10,10 L2,6 Z M2,10.5 L10,14.5 L18,10.5 M2,14.5 L10,18.5 L18,14.5"
+                    Stroke="{Binding $parent[Button].Foreground}"
+                    StrokeThickness="1.5"
+                    StrokeJoin="Round"
+                    StrokeLineCap="Round"
+                    Width="17"
+                    Height="17"
+                    Stretch="Uniform"
+                    HorizontalAlignment="Center" />
+              <TextBlock Text="模型" FontSize="11" HorizontalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
 
-                <StackPanel Grid.Column="1">
-                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Grid Width="8" Height="8" Margin="0,0,4,0" VerticalAlignment="Center">
-                      <shapes:Ellipse Fill="#22C55E" IsVisible="{Binding IsTestSuccess}" />
-                      <shapes:Ellipse Fill="#EF4444" IsVisible="{Binding IsTestFailed}" />
-                    </Grid>
-                    <TextBlock Text="{Binding Name}"
-                               FontSize="18"
-                               FontWeight="{OnPlatform Default=Bold, macOS=SemiBold}"
-                               FontFamily="{OnPlatform Default='Microsoft YaHei UI, Segoe UI', macOS='PingFang SC, Hiragino Sans GB, Noto Sans CJK SC'}"
-                               Foreground="#111827" />
-                    <Border Background="#DBEAFE"
-                            CornerRadius="4"
-                            Padding="5,1"
-                            Margin="8,0,0,0"
-                            VerticalAlignment="Center"
-                            IsVisible="{Binding UsesProxy}">
-                      <TextBlock Text="{Binding AdapterDisplay}"
-                                 Foreground="#1D4ED8"
-                                 FontSize="10"
-                                 FontWeight="SemiBold" />
-                    </Border>
-                    <TextBlock Text="{Binding Remark}"
-                               Margin="8,0,0,0"
-                               Foreground="#9CA3AF"
-                               FontSize="11"
-                               VerticalAlignment="Center" />
-                  </StackPanel>
-                  <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                    <Button Classes="link-button" Click="BaseUrlButton_Click" Content="{Binding BaseUrl}" />
-                    <TextBlock Text="{Binding TestModelDisplay}"
-                               Margin="12,0,0,0"
-                               Foreground="#9CA3AF"
-                               FontSize="11"
-                               VerticalAlignment="Center" />
-                  </StackPanel>
-                </StackPanel>
+        <StackPanel VerticalAlignment="Bottom">
+          <Button x:Name="RailSettingsButton"
+                  Classes="rail-btn"
+                  ToolTip.Tip="全局测试配置"
+                  Click="RailSettingsButton_Click">
+            <StackPanel HorizontalAlignment="Center" Spacing="4">
+              <Path Data="M12,9 A3,3 0 1 0 12,15 A3,3 0 1 0 12,9 Z M19.4,15 A1.65,1.65 0 0 0 19.73,16.82 L19.79,16.88 A2,2 0 1 1 16.96,19.71 L16.9,19.65 A1.65,1.65 0 0 0 15.08,19.32 A1.65,1.65 0 0 0 14.08,20.83 V21 A2,2 0 1 1 10.08,21 V20.91 A1.65,1.65 0 0 0 9,19.4 A1.65,1.65 0 0 0 7.18,19.73 L7.12,19.79 A2,2 0 1 1 4.29,16.96 L4.35,16.9 A1.65,1.65 0 0 0 4.68,15.08 A1.65,1.65 0 0 0 3.17,14.08 H3 A2,2 0 1 1 3,10.08 H3.09 A1.65,1.65 0 0 0 4.6,9 A1.65,1.65 0 0 0 4.27,7.18 L4.21,7.12 A2,2 0 1 1 7.04,4.29 L7.1,4.35 A1.65,1.65 0 0 0 8.92,4.68 H9 A1.65,1.65 0 0 0 10,3.17 V3 A2,2 0 1 1 14,3 V3.09 A1.65,1.65 0 0 0 15,4.6 A1.65,1.65 0 0 0 16.82,4.27 L16.88,4.21 A2,2 0 1 1 19.71,7.04 L19.65,7.1 A1.65,1.65 0 0 0 19.32,8.92 V9 A1.65,1.65 0 0 0 20.83,10 H21 A2,2 0 1 1 21,14 H20.91 A1.65,1.65 0 0 0 19.4,15 Z"
+                    Stroke="{Binding $parent[Button].Foreground}"
+                    StrokeThickness="1.7"
+                    StrokeJoin="Round"
+                    StrokeLineCap="Round"
+                    Width="17"
+                    Height="17"
+                    Stretch="Uniform"
+                    HorizontalAlignment="Center" />
+              <TextBlock Text="设置" FontSize="11" HorizontalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </Grid>
+    </Border>
 
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                  <Button Classes="action-btn"
-                          Click="ActivateProviderButton_Click"
-                          Content="{Binding ActivateButtonText}"
-                          IsEnabled="{Binding !IsActive}" />
-                  <Button Classes="action-btn"
-                          Click="TestProviderButton_Click"
-                          Content="{Binding TestButtonText}"
-                          IsEnabled="{Binding !IsTesting}" />
-                  <Button Classes="action-btn" Click="EditProviderButton_Click" Content="编辑" />
-                  <Button Classes="action-btn" Click="DeleteProviderButton_Click" Content="删除" />
-                  <Button Classes="action-btn" Click="MoveProviderUpButton_Click" Content="↑" IsEnabled="{Binding CanMoveUp}" />
-                  <Button Classes="action-btn" Click="MoveProviderDownButton_Click" Content="↓" IsEnabled="{Binding CanMoveDown}" />
+    <!-- ==================== 右侧主内容区 ==================== -->
+    <Grid Grid.Column="1" Margin="18,16">
+      <!-- 1. 线路主视图 -->
+      <Grid x:Name="ProvidersPage" RowDefinitions="Auto,Auto,Auto,*">
+        <!-- 顶部三工具实时路由总览条 -->
+        <Grid Grid.Row="0" ColumnDefinitions="*,10,*,10,*" Margin="0,0,0,12">
+          <Button x:Name="CodexRouteTile" Grid.Column="0" Classes="route-tile" Click="CodexTabButton_Click">
+            <StackPanel Spacing="2">
+              <Grid Margin="0,0,0,2">
+                <TextBlock x:Name="CodexTileHeader" Text="Codex" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
+                <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Right" VerticalAlignment="Center">
+                  <shapes:Ellipse x:Name="CodexTileDot" Width="6" Height="6" Fill="{StaticResource TextPlaceholderBrush}" />
+                  <TextBlock x:Name="CodexTileCount" Text="0 供应商" FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
                 </StackPanel>
               </Grid>
-            </Border>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-    </ScrollViewer>
+              <TextBlock x:Name="CodexTileName" Text="未启用" FontSize="13.5" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+              <TextBlock x:Name="CodexTileModel" Text="—" FontFamily="Consolas, Menlo, monospace" FontSize="11" Foreground="{StaticResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </Button>
 
-    <!-- 拖拽时显示供应商的插入位置，不参与命中测试。 -->
-    <Border Grid.Row="2"
-            x:Name="ProviderDropInsertionIndicator"
-            Height="2"
-            Margin="2,0,18,0"
-            VerticalAlignment="Top"
-            Background="#2563EB"
-            IsHitTestVisible="False"
-            IsVisible="False" />
+          <Button x:Name="ClaudeRouteTile" Grid.Column="2" Classes="route-tile" Click="ClaudeTabButton_Click">
+            <StackPanel Spacing="2">
+              <Grid Margin="0,0,0,2">
+                <TextBlock x:Name="ClaudeTileHeader" Text="Claude Code" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
+                <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Right" VerticalAlignment="Center">
+                  <shapes:Ellipse x:Name="ClaudeTileDot" Width="6" Height="6" Fill="{StaticResource TextPlaceholderBrush}" />
+                  <TextBlock x:Name="ClaudeTileCount" Text="0 供应商" FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
+                </StackPanel>
+              </Grid>
+              <TextBlock x:Name="ClaudeTileName" Text="未启用" FontSize="13.5" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+              <TextBlock x:Name="ClaudeTileModel" Text="—" FontFamily="Consolas, Menlo, monospace" FontSize="11" Foreground="{StaticResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </Button>
+
+          <Button x:Name="GrokRouteTile" Grid.Column="4" Classes="route-tile" Click="GrokTabButton_Click">
+            <StackPanel Spacing="2">
+              <Grid Margin="0,0,0,2">
+                <TextBlock x:Name="GrokTileHeader" Text="Grok" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
+                <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Right" VerticalAlignment="Center">
+                  <shapes:Ellipse x:Name="GrokTileDot" Width="6" Height="6" Fill="{StaticResource TextPlaceholderBrush}" />
+                  <TextBlock x:Name="GrokTileCount" Text="0 供应商" FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
+                </StackPanel>
+              </Grid>
+              <TextBlock x:Name="GrokTileName" Text="未启用" FontSize="13.5" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+              <TextBlock x:Name="GrokTileModel" Text="—" FontFamily="Consolas, Menlo, monospace" FontSize="11" Foreground="{StaticResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </Button>
+        </Grid>
+
+        <!-- 当前激活置顶 Hero 主卡 -->
+        <Border x:Name="ActiveHeroCard"
+                Grid.Row="1"
+                Margin="0,0,0,12"
+                Padding="16,14"
+                Background="{StaticResource HeroGradBrush}"
+                BorderBrush="{StaticResource HeroBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="12"
+                IsVisible="False"
+                PointerPressed="ActiveHeroCard_PointerPressed">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Grid.Column="0" Spacing="7" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Border Background="{StaticResource HeroChipBrush}"
+                        BorderBrush="{StaticResource HeroChipBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="5"
+                        Padding="8,2"
+                        VerticalAlignment="Center">
+                  <TextBlock Text="启用中" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AccentTextBrush}" />
+                </Border>
+                <TextBlock x:Name="HeroNameTextBlock"
+                           FontSize="17"
+                           FontWeight="Bold"
+                           Foreground="{StaticResource HeroTitleBrush}"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+                <Border x:Name="HeroStatusBadge" CornerRadius="5" Padding="7,2" VerticalAlignment="Center">
+                  <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                    <shapes:Ellipse x:Name="HeroStatusDot" Width="6" Height="6" />
+                    <TextBlock x:Name="HeroStatusText" FontSize="11" FontWeight="SemiBold" />
+                  </StackPanel>
+                </Border>
+                <Border x:Name="HeroAdapterBadge"
+                        Background="{StaticResource HeroChipBrush}"
+                        BorderBrush="{StaticResource HeroChipBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="5"
+                        Padding="7,2"
+                        VerticalAlignment="Center"
+                        IsVisible="False">
+                  <TextBlock x:Name="HeroAdapterText" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource HeroTitleBrush}" />
+                </Border>
+                <TextBlock x:Name="HeroRemarkTextBlock"
+                           FontSize="12"
+                           Foreground="{StaticResource HeroSubBrush}"
+                           VerticalAlignment="Center"
+                           IsVisible="False"
+                           TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+
+              <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                <Button x:Name="HeroBaseUrlButton"
+                        Classes="link-button"
+                        Foreground="{StaticResource HeroSubBrush}"
+                        Click="HeroBaseUrlButton_Click" />
+                <Border Background="{StaticResource HeroChipBrush}"
+                        BorderBrush="{StaticResource HeroChipBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="5"
+                        Padding="7,1.5"
+                        VerticalAlignment="Center">
+                  <TextBlock x:Name="HeroModelTextBlock"
+                             FontFamily="Consolas, Menlo, monospace"
+                             FontSize="11"
+                             Foreground="{StaticResource HeroTitleBrush}" />
+                </Border>
+              </StackPanel>
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="12,0,0,0">
+              <Button x:Name="HeroTestButton" Classes="air-btn air-sm air-glass" Click="HeroTestButton_Click" Content="测试" />
+              <Button x:Name="HeroEditButton" Classes="air-btn air-sm air-glass" Click="HeroEditButton_Click" Content="编辑" />
+              <Button x:Name="HeroMoreButton"
+                      Classes="air-btn air-sm air-glass"
+                      Width="28"
+                      Padding="0"
+                      FontWeight="Bold"
+                      ToolTip.Tip="更多操作"
+                      Click="HeroMoreButton_Click"
+                      Content="⋯" />
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <!-- 搜索 + 新增供应商 -->
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+          <TextBox x:Name="SearchTextBox"
+                   Classes="air-input"
+                   Padding="6,0,10,0"
+                   Watermark="搜索供应商名称、URL 或备注..."
+                   TextChanged="SearchTextBox_TextChanged">
+            <TextBox.InnerLeftContent>
+              <Path Data="M11,11 L15.5,15.5 M12,7 A5,5 0 1 1 2,7 A5,5 0 1 1 12,7 Z"
+                    Stroke="{StaticResource TextMutedBrush}"
+                    StrokeThickness="1.5"
+                    StrokeLineCap="Round"
+                    Width="14"
+                    Height="14"
+                    Stretch="Uniform"
+                    Margin="10,0,0,0"
+                    VerticalAlignment="Center" />
+            </TextBox.InnerLeftContent>
+          </TextBox>
+          <Button x:Name="AddProviderButton"
+                  Grid.Column="1"
+                  Classes="air-btn air-primary"
+                  Height="34"
+                  Margin="8,0,0,0"
+                  Padding="13,0"
+                  Click="AddProviderButton_Click">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Path Data="M6,1 L6,11 M1,6 L11,6"
+                    Stroke="White"
+                    StrokeThickness="1.8"
+                    StrokeLineCap="Round"
+                    Width="11"
+                    Height="11"
+                    VerticalAlignment="Center" />
+              <TextBlock Text="新增供应商" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </Grid>
+
+        <!-- 备用供应商列表 -->
+        <ScrollViewer x:Name="ProvidersScrollViewer"
+                      Grid.Row="3"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Hidden"
+                      Padding="0"
+                      Margin="0">
+          <ItemsControl x:Name="ProvidersItemsControl" Margin="0,0,4,0">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="models:Provider">
+                <Border x:Name="ProviderCard"
+                        Classes="provider-card"
+                        Margin="0,0,2,8"
+                        PointerPressed="ProviderCard_PointerPressed">
+                  <Grid ColumnDefinitions="22,*,Auto">
+                    <Border Grid.Column="0"
+                            Background="Transparent"
+                            Cursor="Hand"
+                            ToolTip.Tip="按住拖拽排序"
+                            PointerPressed="ProviderDragHandle_PointerPressed"
+                            PointerMoved="ProviderDragHandle_PointerMoved"
+                            PointerReleased="ProviderDragHandle_PointerReleased"
+                            PointerCaptureLost="ProviderDragHandle_PointerCaptureLost">
+                      <TextBlock Text="⋮⋮"
+                                 FontSize="13"
+                                 Foreground="{StaticResource TextPlaceholderBrush}"
+                                 HorizontalAlignment="Center"
+                                 VerticalAlignment="Center" />
+                    </Border>
+
+                    <StackPanel Grid.Column="1" Margin="6,0,10,0" Spacing="5" VerticalAlignment="Center">
+                      <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}"
+                                   FontSize="14.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   VerticalAlignment="Center" />
+
+                        <Border Background="{StaticResource OkSoftBrush}" CornerRadius="5" Padding="7,2" VerticalAlignment="Center" IsVisible="{Binding IsTestSuccess}">
+                          <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                            <shapes:Ellipse Width="6" Height="6" Fill="{StaticResource OkBrush}" />
+                            <TextBlock Text="正常" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource OkBrush}" />
+                          </StackPanel>
+                        </Border>
+                        <Border Background="{StaticResource DangerSoftBrush}" CornerRadius="5" Padding="7,2" VerticalAlignment="Center" IsVisible="{Binding IsTestFailed}">
+                          <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                            <shapes:Ellipse Width="6" Height="6" Fill="{StaticResource DangerBrush}" />
+                            <TextBlock Text="失败" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource DangerBrush}" />
+                          </StackPanel>
+                        </Border>
+                        <Border Background="{StaticResource WinTrackBrush}" CornerRadius="5" Padding="7,2" VerticalAlignment="Center" IsVisible="{Binding IsTestUntested}">
+                          <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                            <shapes:Ellipse Width="6" Height="6" Fill="{StaticResource TextPlaceholderBrush}" />
+                            <TextBlock Text="未测" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
+                          </StackPanel>
+                        </Border>
+
+                        <Border Background="{StaticResource AccentSoftBrush}"
+                                CornerRadius="5"
+                                Padding="7,2"
+                                VerticalAlignment="Center"
+                                IsVisible="{Binding UsesProxy}">
+                          <TextBlock Text="{Binding AdapterDisplay}"
+                                     Foreground="{StaticResource AccentTextBrush}"
+                                     FontSize="11"
+                                     FontWeight="SemiBold" />
+                        </Border>
+
+                        <TextBlock Text="{Binding Remark}"
+                                   Foreground="{StaticResource TextMutedBrush}"
+                                   FontSize="11.5"
+                                   VerticalAlignment="Center"
+                                   IsVisible="{Binding HasRemark}" />
+                      </StackPanel>
+
+                      <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button Classes="link-button" Click="BaseUrlButton_Click" Content="{Binding BaseUrl}" />
+                        <Border Background="{StaticResource WinSoftBrush}"
+                                BorderBrush="{StaticResource BorderDefaultBrush}"
+                                BorderThickness="1"
+                                CornerRadius="5"
+                                Padding="7,1"
+                                VerticalAlignment="Center">
+                          <TextBlock Text="{Binding TestModelDisplay}"
+                                     FontFamily="Consolas, Menlo, monospace"
+                                     Foreground="{StaticResource TextSecondaryBrush}"
+                                     FontSize="11" />
+                        </Border>
+                      </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                      <Button Classes="air-btn air-sm air-soft"
+                              Click="ActivateProviderButton_Click"
+                              Content="启用" />
+                      <Button Classes="air-btn air-sm"
+                              Click="TestProviderButton_Click"
+                              Content="{Binding TestButtonText}"
+                              IsEnabled="{Binding !IsTesting}" />
+                      <Button Classes="air-btn air-sm air-ghost"
+                              Click="EditProviderButton_Click"
+                              Content="编辑" />
+                      <Button Classes="air-btn air-sm air-ghost"
+                              Width="28"
+                              Padding="0"
+                              FontWeight="Bold"
+                              ToolTip.Tip="更多操作"
+                              Click="MoreActionsButton_Click"
+                              Content="⋯" />
+                    </StackPanel>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+
+        <TextBlock x:Name="EmptyListTextBlock"
+                   Grid.Row="3"
+                   Text="暂无备用线路"
+                   FontSize="13"
+                   Foreground="{StaticResource TextMutedBrush}"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center"
+                   IsVisible="False" />
+
+        <!-- 拖拽时显示供应商的插入位置，不参与命中测试。 -->
+        <Border Grid.Row="3"
+                x:Name="ProviderDropInsertionIndicator"
+                Height="2"
+                Margin="2,0,16,0"
+                VerticalAlignment="Top"
+                Background="{StaticResource AccentBrush}"
+                IsHitTestVisible="False"
+                IsVisible="False" />
+      </Grid>
+
+      <!-- 2. 子页面宿主（会话 / Prompt / 模型 / 设置 按需加载与切走释放） -->
+      <ContentControl x:Name="SubPageHost" IsVisible="False" />
+    </Grid>
+
+    <!-- ==================== 窗内右侧抽屉遮罩层 ==================== -->
+    <Grid x:Name="DrawerOverlay"
+          Grid.ColumnSpan="2"
+          IsVisible="False">
+      <Border Background="{StaticResource DrawerMaskBrush}"
+              PointerPressed="DrawerBackdrop_PointerPressed" />
+      <ContentControl x:Name="DrawerHost"
+                      Width="510"
+                      HorizontalAlignment="Right" />
+    </Grid>
   </Grid>
 </Window>

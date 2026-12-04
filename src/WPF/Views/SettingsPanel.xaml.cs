@@ -6,22 +6,29 @@ using WPF.Services;
 
 namespace WPF.Views;
 
-public partial class SettingsDialog : Window
+public partial class SettingsPanel : System.Windows.Controls.UserControl
 {
     private readonly AppSettingsService _settingsService;
+    private readonly Action<AppSettings>? _onSaved;
 
-    public SettingsDialog(AppSettingsService settingsService)
+    public SettingsPanel(AppSettingsService settingsService, Action<AppSettings>? onSaved = null)
     {
         InitializeComponent();
         _settingsService = settingsService;
-
-        var current = _settingsService.Load();
-        ApplyToInputs(current);
+        _onSaved = onSaved;
+        ApplyToInputs(_settingsService.Load());
     }
 
-    private void ConfirmButton_Click(object sender, RoutedEventArgs e)
+    private Window? OwnerWindow => Window.GetWindow(this);
+
+    public void DisposeView()
     {
-        // 输入空白时,AppSettingsService.Save 内部会回退到默认值,这里不强校验。
+        Content = null;
+    }
+
+    private void SaveButton_Click(object sender, RoutedEventArgs e)
+    {
+        // 输入空白时，AppSettingsService.Save 内部会回退到默认值，这里不强校验。
         var settings = new AppSettings
         {
             CodexTestModel = CodexTestModelTextBox.Text,
@@ -41,41 +48,26 @@ public partial class SettingsDialog : Window
         try
         {
             _settingsService.Save(settings);
-            DialogResult = true;
-            Close();
+            var reloaded = _settingsService.Load();
+            ApplyToInputs(reloaded);
+            _onSaved?.Invoke(reloaded);
+            DialogService.ShowInfo(OwnerWindow, "保存成功", "全局测试配置已保存。");
         }
         catch (Exception ex)
         {
-            DialogService.ShowError(this, "错误", $"保存设置失败：{ex.Message}");
+            DialogService.ShowError(OwnerWindow, "错误", $"保存设置失败：{ex.Message}");
         }
-    }
-
-    private void CancelButton_Click(object sender, RoutedEventArgs e)
-    {
-        DialogResult = false;
-        Close();
     }
 
     private void RestoreDefaultsButton_Click(object sender, RoutedEventArgs e)
     {
-        // 只覆盖输入框,不写库;用户需点"确认"才生效。
+        // 只覆盖输入框，不写库；用户需点“保存”才生效。
         ApplyToInputs(AppSettings.CreateDefault());
     }
 
-    private void OpenCodexConfigDirectoryButton_Click(object sender, RoutedEventArgs e)
-    {
-        OpenConfigDirectory(".codex");
-    }
-
-    private void OpenClaudeConfigDirectoryButton_Click(object sender, RoutedEventArgs e)
-    {
-        OpenConfigDirectory(".claude");
-    }
-
-    private void OpenGrokConfigDirectoryButton_Click(object sender, RoutedEventArgs e)
-    {
-        OpenConfigDirectory(".grok");
-    }
+    private void OpenCodexConfigDirectoryButton_Click(object sender, RoutedEventArgs e) => OpenConfigDirectory(".codex");
+    private void OpenClaudeConfigDirectoryButton_Click(object sender, RoutedEventArgs e) => OpenConfigDirectory(".claude");
+    private void OpenGrokConfigDirectoryButton_Click(object sender, RoutedEventArgs e) => OpenConfigDirectory(".grok");
 
     private void OpenConfigDirectory(string directoryName)
     {
@@ -96,11 +88,11 @@ public partial class SettingsDialog : Window
             var message = result.Status == OpenDirectoryStatus.NotFound
                 ? "目录不存在或无法访问"
                 : $"打开目录失败：{result.ErrorMessage}";
-            DialogService.ShowError(this, "错误", message);
+            DialogService.ShowError(OwnerWindow, "错误", message);
         }
         catch (Exception ex)
         {
-            DialogService.ShowError(this, "错误", $"打开目录失败：{ex.Message}");
+            DialogService.ShowError(OwnerWindow, "错误", $"打开目录失败：{ex.Message}");
         }
     }
 

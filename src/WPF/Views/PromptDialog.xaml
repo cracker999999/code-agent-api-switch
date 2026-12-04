@@ -6,31 +6,37 @@
         Height="400"
         MinWidth="460"
         MinHeight="300"
+        Background="{StaticResource WinCanvasBrush}"
         WindowStartupLocation="CenterOwner">
-    <Grid Margin="20">
+    <Grid Margin="18">
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <TextBox x:Name="PromptTextBox"
+                 Style="{StaticResource AirTextBoxStyle}"
+                 Height="Auto"
+                 Padding="12,10"
+                 VerticalContentAlignment="Top"
+                 Tag="输入常用 Prompt 内容..."
                  AcceptsReturn="True"
                  TextWrapping="Wrap"
                  VerticalScrollBarVisibility="Auto" />
 
         <StackPanel Grid.Row="1"
-                    Margin="0,16,0,0"
+                    Margin="0,14,0,0"
                     Orientation="Horizontal"
                     HorizontalAlignment="Right">
-            <Button Width="88"
-                    Height="32"
+            <Button Style="{StaticResource AirButtonStyle}"
+                    MinWidth="76"
                     Margin="0,0,8,0"
-                    IsDefault="True"
-                    Click="ConfirmButton_Click">确认</Button>
-            <Button Width="88"
-                    Height="32"
                     IsCancel="True"
                     Click="CancelButton_Click">取消</Button>
+            <Button Style="{StaticResource AirPrimaryButtonStyle}"
+                    MinWidth="76"
+                    IsDefault="True"
+                    Click="ConfirmButton_Click">确认</Button>
         </StackPanel>
     </Grid>
 </Window>

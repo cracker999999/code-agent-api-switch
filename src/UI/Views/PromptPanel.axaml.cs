@@ -6,21 +6,39 @@ using Avalonia.Interactivity;
 
 namespace APISwitch.UI.Views;
 
-public partial class PromptWindow : Window
+public partial class PromptPanel : UserControl
 {
-    private readonly DatabaseService _databaseService;
+    private readonly DatabaseService? _databaseService;
 
-    public PromptWindow(DatabaseService databaseService)
+    public PromptPanel()
+    {
+        InitializeComponent();
+    }
+
+    public PromptPanel(DatabaseService databaseService)
     {
         _databaseService = databaseService;
         InitializeComponent();
         LoadPrompts();
     }
 
+    private Window? OwnerWindow => TopLevel.GetTopLevel(this) as Window;
+
+    public void DisposeView()
+    {
+        PromptItemsControl.ItemsSource = null;
+        Content = null;
+    }
+
     private async void AddPromptButton_Click(object? sender, RoutedEventArgs e)
     {
+        if (_databaseService is null || OwnerWindow is not { } owner)
+        {
+            return;
+        }
+
         var dialog = new PromptDialog();
-        var content = await dialog.ShowDialog<string?>(this);
+        var content = await dialog.ShowDialog<string?>(owner);
         if (content is null)
         {
             return;
@@ -32,13 +50,13 @@ public partial class PromptWindow : Window
 
     private async void EditPromptButton_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is not Control { DataContext: PromptItem prompt })
+        if (_databaseService is null || sender is not Control { DataContext: PromptItem prompt } || OwnerWindow is not { } owner)
         {
             return;
         }
 
         var dialog = new PromptDialog(prompt.Content);
-        var content = await dialog.ShowDialog<string?>(this);
+        var content = await dialog.ShowDialog<string?>(owner);
         if (content is null)
         {
             return;
@@ -51,12 +69,12 @@ public partial class PromptWindow : Window
 
     private async void DeletePromptButton_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is not Control { DataContext: PromptItem prompt })
+        if (_databaseService is null || sender is not Control { DataContext: PromptItem prompt } || OwnerWindow is not { } owner)
         {
             return;
         }
 
-        var confirmed = await DialogService.ConfirmAsync(this, "删除确认", "确认删除这条 Prompt 吗？");
+        var confirmed = await DialogService.ConfirmAsync(owner, "删除确认", "确认删除这条 Prompt 吗？");
         if (!confirmed)
         {
             return;
@@ -68,16 +86,21 @@ public partial class PromptWindow : Window
 
     private async void CopyPromptButton_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is not Control { DataContext: PromptItem prompt })
+        if (sender is not Control { DataContext: PromptItem prompt } || OwnerWindow is not { } owner)
         {
             return;
         }
 
-        await ClipboardService.CopyTextAsync(this, prompt.Content);
+        await ClipboardService.CopyTextAsync(owner, prompt.Content);
     }
 
     private void LoadPrompts()
     {
+        if (_databaseService is null)
+        {
+            return;
+        }
+
         var prompts = _databaseService.GetPrompts();
         PromptItemsControl.ItemsSource = prompts;
         EmptyPromptTextBlock.IsVisible = prompts.Count == 0;

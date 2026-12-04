@@ -1,15 +1,16 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Text.RegularExpressions;
 using APISwitch.Extensions;
-using APISwitch.UI.Services;
-using APISwitch.UI.Views;
 using APISwitch.Models;
 using APISwitch.Services;
+using APISwitch.UI.Services;
+using APISwitch.UI.Views;
 using APISwitch.Utilities;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Interactivity;
+using Avalonia.Controls.Shapes;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -18,6 +19,15 @@ namespace APISwitch.UI;
 
 public partial class MainWindow : Window
 {
+    private enum WorkspacePage
+    {
+        Providers,
+        Sessions,
+        Prompts,
+        Models,
+        Settings
+    }
+
     private readonly DatabaseService _databaseService;
     private readonly ConfigWriterService _configWriterService;
     private readonly AppSettingsService _appSettingsService;
@@ -30,9 +40,10 @@ public partial class MainWindow : Window
     private readonly ProviderDragController _providerDragController;
     private bool _initialProvidersLoaded;
 
-    private SessionWindow? _sessionWindow;
+    private WorkspacePage _currentPage = WorkspacePage.Providers;
     private int _currentToolType;
     private List<Provider> _allProviders = [];
+    private Provider? _activeProvider;
     // 测试状态按供应商 Id 记在窗口上，搜索过滤或刷新重建列表后按钮仍能恢复为“测试中”。
     private readonly HashSet<int> _testingProviderIds = [];
     private string _searchKeyword = string.Empty;
@@ -81,7 +92,7 @@ public partial class MainWindow : Window
         DragDrop.AddDragLeaveHandler(this, MainWindow_DragLeave);
         DragDrop.AddDropHandler(this, MainWindow_Drop);
 
-        UpdateTabButtons();
+        UpdateRailSelection();
         Opened += MainWindow_Opened;
     }
 
@@ -107,39 +118,17 @@ public partial class MainWindow : Window
         Activate();
     }
 
-    public async void OpenSessionManagerWindow()
+    public void OpenSessionManagerWindow()
     {
-        try
+        ShowAndActivate();
+        var providerId = SessionService.GetProviderIdForToolType(_currentToolType);
+        if (_currentPage == WorkspacePage.Sessions && SubPageHost.Content is SessionView existingView)
         {
-            var providerId = GetCurrentProviderId();
-            if (_sessionWindow is null)
-            {
-                _sessionWindow = new SessionWindow(providerId)
-                {
-                    WindowStartupLocation = WindowStartupLocation.CenterOwner
-                };
-                _sessionWindow.Closed += (_, _) => _sessionWindow = null;
-
-                if (IsVisible)
-                {
-                    _sessionWindow.Show(this);
-                }
-                else
-                {
-                    _sessionWindow.Show();
-                }
-
-                return;
-            }
-
-            await _sessionWindow.SelectProviderAsync(providerId);
-            // 等待加载期间用户可能已经关闭窗口。
-            _sessionWindow?.ShowAndActivate();
+            _ = existingView.SelectProviderAsync(providerId);
+            return;
         }
-        catch (Exception ex)
-        {
-            await DialogService.ShowErrorAsync(this, "错误", $"打开会话管理失败：{ex.Message}");
-        }
+
+        SwitchPage(WorkspacePage.Sessions, providerId);
     }
 
     protected override void OnClosing(WindowClosingEventArgs e)
@@ -151,82 +140,276 @@ public partial class MainWindow : Window
             return;
         }
 
+        CloseDrawer();
+        DisposeSubPage();
         base.OnClosing(e);
     }
 
-    private void CodexTabButton_Click(object? sender, RoutedEventArgs e)
+    private void MainWindow_KeyDown(object? sender, KeyEventArgs e)
     {
-        _currentToolType = 0;
-        UpdateTabButtons();
-        LoadProviders();
+        if (e.Key == Key.Escape && DrawerOverlay.IsVisible)
+        {
+            CloseDrawer();
+            e.Handled = true;
+        }
     }
 
-    private void ClaudeTabButton_Click(object? sender, RoutedEventArgs e)
-    {
-        _currentToolType = 1;
-        UpdateTabButtons();
-        LoadProviders();
-    }
+    // ==================== 左侧导轨与单窗切页 ====================
 
-    private void GrokTabButton_Click(object? sender, RoutedEventArgs e)
-    {
-        _currentToolType = 2;
-        UpdateTabButtons();
-        LoadProviders();
-    }
+    private void RailProvidersButton_Click(object? sender, RoutedEventArgs e) => SwitchPage(WorkspacePage.Providers);
+    private void RailSessionsButton_Click(object? sender, RoutedEventArgs e) => SwitchPage(WorkspacePage.Sessions);
+    private void RailPromptsButton_Click(object? sender, RoutedEventArgs e) => SwitchPage(WorkspacePage.Prompts);
+    private void RailModelsButton_Click(object? sender, RoutedEventArgs e) => SwitchPage(WorkspacePage.Models);
+    private void RailSettingsButton_Click(object? sender, RoutedEventArgs e) => SwitchPage(WorkspacePage.Settings);
 
-    private async void AddProviderButton_Click(object? sender, RoutedEventArgs e)
+    private void SwitchPage(WorkspacePage targetPage, string? sessionProviderId = null)
     {
-        var dialog = new ProviderDialog(_currentToolType, _appSettingsService);
-        var provider = await dialog.ShowDialog<Provider?>(this);
-        if (provider is null)
+        if (_currentPage == targetPage && targetPage != WorkspacePage.Sessions)
         {
             return;
         }
 
-        provider.SortOrder = GetNextSortOrder();
-        _databaseService.AddProvider(provider);
+        CloseDrawer();
+        DisposeSubPage();
+
+        _currentPage = targetPage;
+        UpdateRailSelection();
+
+        if (targetPage == WorkspacePage.Providers)
+        {
+            SubPageHost.IsVisible = false;
+            ProvidersPage.IsVisible = true;
+            Title = "APISwitch";
+            LoadProviders();
+            return;
+        }
+
+        ProvidersPage.IsVisible = false;
+        SubPageHost.IsVisible = true;
+
+        switch (targetPage)
+        {
+            case WorkspacePage.Sessions:
+                Title = "APISwitch · 会话管理";
+                SubPageHost.Content = new SessionView(sessionProviderId ?? SessionService.GetProviderIdForToolType(_currentToolType));
+                break;
+            case WorkspacePage.Prompts:
+                Title = "APISwitch · Prompt 收藏夹";
+                SubPageHost.Content = new PromptPanel(_databaseService);
+                break;
+            case WorkspacePage.Models:
+                Title = "APISwitch · 查找模型";
+                var allToolProviders = Enumerable.Range(0, 3).SelectMany(_databaseService.GetProviders).ToList();
+                SubPageHost.Content = new ModelSearchPanel(allToolProviders, new ModelDiscoveryService(_apiTestService));
+                break;
+            case WorkspacePage.Settings:
+                Title = "APISwitch · 设置";
+                SubPageHost.Content = new SettingsPanel(_appSettingsService, updated =>
+                {
+                    _cachedSettings = updated;
+                    LoadProviders();
+                });
+                break;
+        }
+    }
+
+    private void DisposeSubPage()
+    {
+        switch (SubPageHost.Content)
+        {
+            case SessionView sessionView:
+                sessionView.DisposeView();
+                break;
+            case PromptPanel promptPanel:
+                promptPanel.DisposeView();
+                break;
+            case ModelSearchPanel modelSearchPanel:
+                modelSearchPanel.DisposeView();
+                break;
+            case SettingsPanel settingsPanel:
+                settingsPanel.DisposeView();
+                break;
+        }
+
+        SubPageHost.Content = null;
+    }
+
+    private void UpdateRailSelection()
+    {
+        SetRailButtonState(RailProvidersButton, _currentPage == WorkspacePage.Providers);
+        SetRailButtonState(RailSessionsButton, _currentPage == WorkspacePage.Sessions);
+        SetRailButtonState(RailPromptsButton, _currentPage == WorkspacePage.Prompts);
+        SetRailButtonState(RailModelsButton, _currentPage == WorkspacePage.Models);
+        SetRailButtonState(RailSettingsButton, _currentPage == WorkspacePage.Settings);
+    }
+
+    private static void SetRailButtonState(Button button, bool isSelected)
+    {
+        button.Classes.Set("selected", isSelected);
+    }
+
+    // ==================== 三工具切换 ====================
+
+    private void CodexTabButton_Click(object? sender, RoutedEventArgs e) => SwitchTool(0);
+    private void ClaudeTabButton_Click(object? sender, RoutedEventArgs e) => SwitchTool(1);
+    private void GrokTabButton_Click(object? sender, RoutedEventArgs e) => SwitchTool(2);
+
+    private void SwitchTool(int toolType)
+    {
+        if (_currentToolType == toolType)
+        {
+            return;
+        }
+
+        _currentToolType = toolType;
         LoadProviders();
     }
 
-    private async void ModelSearchButton_Click(object? sender, RoutedEventArgs e)
+    // ==================== 窗内右侧抽屉（新增 / 编辑供应商） ====================
+
+    private void AddProviderButton_Click(object? sender, RoutedEventArgs e)
     {
-        try
+        OpenDrawer(new ProviderDrawer(
+            _currentToolType,
+            _appSettingsService,
+            provider =>
+            {
+                provider.SortOrder = GetNextSortOrder();
+                _databaseService.AddProvider(provider);
+                CloseDrawer();
+                LoadProviders();
+            },
+            CloseDrawer));
+    }
+
+    private void OpenEditProviderDrawer(Provider provider)
+    {
+        OpenDrawer(new ProviderDrawer(
+            provider,
+            _appSettingsService,
+            updatedProvider =>
+            {
+                var hasConnectionChanged =
+                    !string.Equals(provider.BaseUrl, updatedProvider.BaseUrl, StringComparison.Ordinal) ||
+                    !string.Equals(provider.ApiKey, updatedProvider.ApiKey, StringComparison.Ordinal);
+                var hasAdapterChanged = provider.UseChatCompletions != updatedProvider.UseChatCompletions ||
+                    provider.UseGeminiNative != updatedProvider.UseGeminiNative ||
+                    provider.ReplaceGeminiSystemPrompt != updatedProvider.ReplaceGeminiSystemPrompt ||
+                    provider.UseGeminiNonStreaming != updatedProvider.UseGeminiNonStreaming;
+
+                if (hasConnectionChanged || hasAdapterChanged)
+                {
+                    updatedProvider.TestStatus = 0;
+                }
+
+                _databaseService.UpdateProvider(updatedProvider);
+                if (updatedProvider.IsActive && (hasConnectionChanged || hasAdapterChanged))
+                {
+                    ApplyProviderConfig(updatedProvider);
+                }
+
+                CloseDrawer();
+                LoadProviders();
+            },
+            CloseDrawer));
+    }
+
+    private void OpenDrawer(ProviderDrawer drawer)
+    {
+        CloseDrawer();
+        DrawerHost.Content = drawer;
+        DrawerOverlay.IsVisible = true;
+    }
+
+    private void CloseDrawer()
+    {
+        if (DrawerHost.Content is ProviderDrawer drawer)
         {
-            var providers = Enumerable.Range(0, 3).SelectMany(_databaseService.GetProviders).ToList();
-            var dialog = new ModelSearchDialog(providers, new ModelDiscoveryService(_apiTestService));
-            dialog.Show(this);
+            drawer.DisposeView();
         }
-        catch (Exception ex)
+
+        DrawerHost.Content = null;
+        DrawerOverlay.IsVisible = false;
+    }
+
+    private void DrawerBackdrop_PointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        CloseDrawer();
+    }
+
+    // ==================== Hero 主卡交互 ====================
+
+    private void ActiveHeroCard_PointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.ClickCount != 2 || _activeProvider is null)
         {
-            await DialogService.ShowErrorAsync(this, "查询失败", ex.Message);
+            return;
+        }
+
+        if (IsClickFromInteractiveElement(e.Source as StyledElement, ActiveHeroCard))
+        {
+            return;
+        }
+
+        OpenEditProviderDrawer(_activeProvider);
+        e.Handled = true;
+    }
+
+    private void HeroBaseUrlButton_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_activeProvider is not null)
+        {
+            OpenProviderBaseUrl(_activeProvider);
         }
     }
 
-    private async void PromptButton_Click(object? sender, RoutedEventArgs e)
+    private void HeroTestButton_Click(object? sender, RoutedEventArgs e)
     {
-        var window = new PromptWindow(_databaseService);
-        await window.ShowDialog(this);
+        if (_activeProvider is not null)
+        {
+            _ = TestProviderAsync(_activeProvider);
+        }
     }
 
-    private void SessionManagerButton_Click(object? sender, RoutedEventArgs e)
+    private void HeroEditButton_Click(object? sender, RoutedEventArgs e)
     {
-        OpenSessionManagerWindow();
+        if (_activeProvider is not null)
+        {
+            OpenEditProviderDrawer(_activeProvider);
+        }
     }
 
-    private async void SettingsButton_Click(object? sender, RoutedEventArgs e)
+    private void HeroMoreButton_Click(object? sender, RoutedEventArgs e)
     {
-        var dialog = new SettingsDialog(_appSettingsService);
-        await dialog.ShowDialog<bool>(this);
+        if (_activeProvider is null || sender is not Button button)
+        {
+            return;
+        }
+
+        var provider = _activeProvider;
+        var deleteItem = new MenuItem
+        {
+            Header = "删除   ✕",
+            Foreground = GetBrush("DangerBrush")
+        };
+        deleteItem.Click += async (_, _) => await DeleteProviderAsync(provider);
+
+        var flyout = new MenuFlyout { Items = { deleteItem } };
+        flyout.ShowAt(button);
     }
+
+    // ==================== 供应商卡片交互与 ··· 菜单 ====================
 
     private void BaseUrlButton_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is not Control { DataContext: Provider provider })
+        if (sender is Control { DataContext: Provider provider })
         {
-            return;
+            OpenProviderBaseUrl(provider);
         }
+    }
 
+    private void OpenProviderBaseUrl(Provider provider)
+    {
         var input = provider.BaseUrl?.Trim();
         if (string.IsNullOrWhiteSpace(input))
         {
@@ -235,10 +418,9 @@ public partial class MainWindow : Window
 
         try
         {
-            var openUrl = BuildOpenUrl(input);
             Process.Start(new ProcessStartInfo
             {
-                FileName = openUrl,
+                FileName = BuildOpenUrl(input),
                 UseShellExecute = true
             });
         }
@@ -250,12 +432,7 @@ public partial class MainWindow : Window
 
     private async void ActivateProviderButton_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is not Control { DataContext: Provider provider })
-        {
-            return;
-        }
-
-        if (provider.IsActive)
+        if (sender is not Control { DataContext: Provider provider } || provider.IsActive)
         {
             return;
         }
@@ -272,20 +449,22 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void TestProviderButton_Click(object? sender, RoutedEventArgs e)
+    private void TestProviderButton_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is not Control { DataContext: Provider provider })
+        if (sender is Control { DataContext: Provider provider })
         {
-            return;
+            _ = TestProviderAsync(provider);
         }
+    }
 
+    private async Task TestProviderAsync(Provider provider)
+    {
         _testingProviderIds.Add(provider.Id);
         LoadProviders();
 
         try
         {
             var result = await _apiTestService.TestProviderAsync(provider);
-            // 先清除测试状态再刷新列表，重建出的按钮才会恢复为“测试”。
             _testingProviderIds.Remove(provider.Id);
             if (result.Success)
             {
@@ -308,45 +487,108 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void EditProviderButton_Click(object? sender, RoutedEventArgs e)
+    private void EditProviderButton_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is not Control { DataContext: Provider provider })
+        if (sender is Control { DataContext: Provider provider })
         {
-            return;
+            OpenEditProviderDrawer(provider);
         }
-
-        await OpenEditProviderDialogAsync(provider);
     }
 
-    private async Task OpenEditProviderDialogAsync(Provider provider)
+    private void MoreActionsButton_Click(object? sender, RoutedEventArgs e)
     {
-        var dialog = new ProviderDialog(provider, _appSettingsService);
-        var updatedProvider = await dialog.ShowDialog<Provider?>(this);
-        if (updatedProvider is null)
+        if (sender is not Button { DataContext: Provider provider } button)
         {
             return;
         }
 
-        var hasConnectionChanged =
-            !string.Equals(provider.BaseUrl, updatedProvider.BaseUrl, StringComparison.Ordinal) ||
-            !string.Equals(provider.ApiKey, updatedProvider.ApiKey, StringComparison.Ordinal);
-        var hasAdapterChanged = provider.UseChatCompletions != updatedProvider.UseChatCompletions ||
-            provider.UseGeminiNative != updatedProvider.UseGeminiNative ||
-            provider.ReplaceGeminiSystemPrompt != updatedProvider.ReplaceGeminiSystemPrompt ||
-            provider.UseGeminiNonStreaming != updatedProvider.UseGeminiNonStreaming;
-
-        if (hasConnectionChanged || hasAdapterChanged)
+        var visibleList = LoadedProviders;
+        var visibleIndex = -1;
+        for (var i = 0; i < visibleList.Count; i++)
         {
-            updatedProvider.TestStatus = 0;
+            if (visibleList[i].Id == provider.Id)
+            {
+                visibleIndex = i;
+                break;
+            }
         }
 
-        _databaseService.UpdateProvider(updatedProvider);
-        if (updatedProvider.IsActive && (hasConnectionChanged || hasAdapterChanged))
+        var moveUpItem = new MenuItem { Header = "上移   ↑", IsEnabled = visibleIndex > 0 };
+        moveUpItem.Click += (_, _) => MoveProviderInVisibleList(provider, -1);
+
+        var moveDownItem = new MenuItem { Header = "下移   ↓", IsEnabled = visibleIndex >= 0 && visibleIndex < visibleList.Count - 1 };
+        moveDownItem.Click += (_, _) => MoveProviderInVisibleList(provider, 1);
+
+        var deleteItem = new MenuItem { Header = "删除   ✕", Foreground = GetBrush("DangerBrush") };
+        deleteItem.Click += async (_, _) => await DeleteProviderAsync(provider);
+
+        var flyout = new MenuFlyout { Items = { moveUpItem, moveDownItem, deleteItem } };
+        flyout.ShowAt(button);
+    }
+
+    private void ProviderCard_PointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.ClickCount != 2 || sender is not Control { DataContext: Provider provider } card)
         {
-            ApplyProviderConfig(updatedProvider);
+            return;
         }
 
+        if (IsClickFromInteractiveElement(e.Source as StyledElement, card))
+        {
+            return;
+        }
+
+        OpenEditProviderDrawer(provider);
+        e.Handled = true;
+    }
+
+    private async Task DeleteProviderAsync(Provider provider)
+    {
+        var confirmed = await DialogService.ConfirmAsync(this, "删除确认", $"确认删除供应商“{provider.Name}”吗？");
+        if (!confirmed)
+        {
+            return;
+        }
+
+        _databaseService.DeleteProvider(provider.Id);
         LoadProviders();
+    }
+
+    private void MoveProviderInVisibleList(Provider provider, int delta)
+    {
+        var visibleList = LoadedProviders;
+        var currentVisibleIndex = -1;
+        for (var i = 0; i < visibleList.Count; i++)
+        {
+            if (visibleList[i].Id == provider.Id)
+            {
+                currentVisibleIndex = i;
+                break;
+            }
+        }
+
+        var targetVisibleIndex = currentVisibleIndex + delta;
+        if (currentVisibleIndex < 0 || targetVisibleIndex < 0 || targetVisibleIndex >= visibleList.Count)
+        {
+            return;
+        }
+
+        var targetFullIndex = MapVisibleIndexToFullIndex(visibleList, currentVisibleIndex, targetVisibleIndex);
+        if (targetFullIndex < 0)
+        {
+            return;
+        }
+
+        _databaseService.MoveProviderToIndex(provider.Id, _currentToolType, targetFullIndex);
+        LoadProviders();
+    }
+
+    private int MapVisibleIndexToFullIndex(IReadOnlyList<Provider> visibleList, int draggedVisibleIndex, int destinationVisibleIndex)
+    {
+        var anchorId = visibleList[destinationVisibleIndex].Id;
+        var anchorFullIndex = _allProviders.FindIndex(p => p.Id == anchorId);
+        var draggedFullIndex = _allProviders.FindIndex(p => p.Id == visibleList[draggedVisibleIndex].Id);
+        return anchorFullIndex < 0 || draggedFullIndex < 0 ? -1 : anchorFullIndex;
     }
 
     private void ApplyProviderConfig(Provider provider)
@@ -394,48 +636,10 @@ public partial class MainWindow : Window
         _configWriterService.ApplyProvider(provider);
     }
 
-    private async void DeleteProviderButton_Click(object? sender, RoutedEventArgs e)
-    {
-        if (sender is not Control { DataContext: Provider provider })
-        {
-            return;
-        }
-
-        var confirmed = await DialogService.ConfirmAsync(this, "删除确认", $"确认删除供应商“{provider.Name}”吗？");
-        if (!confirmed)
-        {
-            return;
-        }
-
-        _databaseService.DeleteProvider(provider.Id);
-        LoadProviders();
-    }
-
-    private void MoveProviderUpButton_Click(object? sender, RoutedEventArgs e)
-    {
-        if (sender is not Control { DataContext: Provider provider })
-        {
-            return;
-        }
-
-        _databaseService.MoveProviderUp(provider.Id, _currentToolType);
-        LoadProviders();
-    }
-
-    private void MoveProviderDownButton_Click(object? sender, RoutedEventArgs e)
-    {
-        if (sender is not Control { DataContext: Provider provider })
-        {
-            return;
-        }
-
-        _databaseService.MoveProviderDown(provider.Id, _currentToolType);
-        LoadProviders();
-    }
+    // ==================== 拖拽排序 ====================
 
     private IReadOnlyList<Provider> LoadedProviders =>
-        ProvidersItemsControl.ItemsSource as IReadOnlyList<Provider>
-        ?? throw new InvalidOperationException("供应商列表的数据源必须实现 IReadOnlyList<Provider>。");
+        ProvidersItemsControl.ItemsSource as IReadOnlyList<Provider> ?? [];
 
     private void ProviderDragHandle_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
@@ -504,7 +708,6 @@ public partial class MainWindow : Window
         }
 
         UpdateProviderDragTarget(e);
-        // 自有拖拽在布局瞬间更新时仍保持 Move，避免原生拖放被临时判定为无效。
         e.DragEffects = DragDropEffects.Move;
         e.Handled = true;
     }
@@ -530,10 +733,27 @@ public partial class MainWindow : Window
 
         UpdateProviderDragTarget(e);
         var hasTarget = _providerDragController.HasPendingTarget;
-        if (hasTarget && _providerDragController.GetPendingMove(LoadedProviders) is { } move)
+        var visibleList = LoadedProviders;
+        if (hasTarget && _providerDragController.GetPendingMove(visibleList) is { } move)
         {
-            _databaseService.MoveProviderToIndex(move.ProviderId, move.ToolType, move.DestinationIndex);
-            LoadProviders();
+            var draggedVisibleIndex = -1;
+            for (var i = 0; i < visibleList.Count; i++)
+            {
+                if (visibleList[i].Id == move.ProviderId)
+                {
+                    draggedVisibleIndex = i;
+                    break;
+                }
+            }
+
+            var targetFullIndex = draggedVisibleIndex >= 0
+                ? MapVisibleIndexToFullIndex(visibleList, draggedVisibleIndex, move.DestinationIndex)
+                : move.DestinationIndex;
+            if (targetFullIndex >= 0)
+            {
+                _databaseService.MoveProviderToIndex(move.ProviderId, move.ToolType, targetFullIndex);
+                LoadProviders();
+            }
         }
 
         e.DragEffects = hasTarget ? DragDropEffects.Move : DragDropEffects.None;
@@ -576,9 +796,7 @@ public partial class MainWindow : Window
     private ProviderDragScrollState GetProviderDragScrollState()
     {
         var offset = ProvidersScrollViewer.Offset;
-        var maxOffsetY = Math.Max(
-            0,
-            ProvidersScrollViewer.Extent.Height - ProvidersScrollViewer.Viewport.Height);
+        var maxOffsetY = Math.Max(0, ProvidersScrollViewer.Extent.Height - ProvidersScrollViewer.Viewport.Height);
         return new ProviderDragScrollState(
             ProvidersScrollViewer.Bounds.Width,
             ProvidersScrollViewer.Bounds.Height,
@@ -631,10 +849,26 @@ public partial class MainWindow : Window
         _providerDragController.CompleteAutoScrollTick(LoadedProviders);
     }
 
+    // ==================== 数据加载、三工具总览条与 Hero 卡刷新 ====================
+
     private void LoadProviders()
     {
         _providerDragController.ClearGeometry();
-        _allProviders = _databaseService.GetProviders(_currentToolType);
+        var codexList = _databaseService.GetProviders(0);
+        var claudeList = _databaseService.GetProviders(1);
+        var grokList = _databaseService.GetProviders(2);
+
+        UpdateRouteTile(0, codexList, CodexRouteTile, CodexTileHeader, CodexTileDot, CodexTileCount, CodexTileName, CodexTileModel);
+        UpdateRouteTile(1, claudeList, ClaudeRouteTile, ClaudeTileHeader, ClaudeTileDot, ClaudeTileCount, ClaudeTileName, ClaudeTileModel);
+        UpdateRouteTile(2, grokList, GrokRouteTile, GrokTileHeader, GrokTileDot, GrokTileCount, GrokTileName, GrokTileModel);
+
+        _allProviders = _currentToolType switch
+        {
+            0 => codexList,
+            1 => claudeList,
+            _ => grokList
+        };
+
         for (var index = 0; index < _allProviders.Count; index++)
         {
             _allProviders[index].CanMoveUp = index > 0;
@@ -643,6 +877,8 @@ public partial class MainWindow : Window
             _allProviders[index].IsTesting = _testingProviderIds.Contains(_allProviders[index].Id);
         }
 
+        _activeProvider = _allProviders.FirstOrDefault(p => p.IsActive);
+        UpdateActiveHeroCard();
         ApplySearchFilter();
 
         if (global::Avalonia.Application.Current is App app)
@@ -651,24 +887,116 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ApplySearchFilter()
+    private void UpdateRouteTile(
+        int toolType,
+        List<Provider> list,
+        Button tile,
+        TextBlock header,
+        Ellipse dot,
+        TextBlock countText,
+        TextBlock nameText,
+        TextBlock modelText)
     {
-        // 已同步到最新关键字，取消待触发的防抖过滤，避免重复刷新列表。
-        _searchDebouncer.Cancel();
+        var isSelected = _currentToolType == toolType;
+        tile.Classes.Set("selected", isSelected);
+        header.Foreground = GetBrush(isSelected ? "AccentTextBrush" : "TextMutedBrush");
 
-        if (string.IsNullOrWhiteSpace(_searchKeyword))
+        countText.Text = $"{list.Count} 供应商";
+        var active = list.FirstOrDefault(p => p.IsActive);
+        if (active is null)
         {
-            ProvidersItemsControl.ItemsSource = _allProviders;
+            nameText.Text = "未启用";
+            modelText.Text = "—";
+            dot.Fill = GetBrush("TextPlaceholderBrush");
             return;
         }
 
-        var keyword = _searchKeyword.Trim();
-        var filtered = _allProviders.Where(p =>
-            p.MatchesSearchKeyword(keyword) ||
-            (p.GetEffectiveTestModel(_cachedSettings)?.Contains(keyword, StringComparison.OrdinalIgnoreCase) ?? false)
-        ).ToList();
+        nameText.Text = active.Name;
+        modelText.Text = active.GetEffectiveTestModel(_cachedSettings);
+        dot.Fill = GetBrush(active.TestStatus switch
+        {
+            1 => "OkBrush",
+            2 => "DangerBrush",
+            _ => "TextPlaceholderBrush"
+        });
+    }
 
-        ProvidersItemsControl.ItemsSource = filtered;
+    private void UpdateActiveHeroCard()
+    {
+        if (_activeProvider is null)
+        {
+            ActiveHeroCard.IsVisible = false;
+            return;
+        }
+
+        ActiveHeroCard.IsVisible = true;
+        HeroNameTextBlock.Text = _activeProvider.Name;
+        HeroBaseUrlButton.Content = _activeProvider.BaseUrl;
+        HeroModelTextBlock.Text = _activeProvider.TestModelDisplay;
+
+        HeroAdapterText.Text = _activeProvider.AdapterDisplay;
+        HeroAdapterBadge.IsVisible = _activeProvider.UsesProxy;
+
+        HeroRemarkTextBlock.Text = _activeProvider.Remark;
+        HeroRemarkTextBlock.IsVisible = _activeProvider.HasRemark;
+
+        if (_activeProvider.TestStatus == 1)
+        {
+            HeroStatusBadge.Background = GetBrush("HeroChipBrush");
+            HeroStatusDot.Fill = GetBrush("OkBrush");
+            HeroStatusText.Foreground = GetBrush("OkBrush");
+            HeroStatusText.Text = "正常";
+        }
+        else if (_activeProvider.TestStatus == 2)
+        {
+            HeroStatusBadge.Background = GetBrush("DangerSoftBrush");
+            HeroStatusDot.Fill = GetBrush("DangerBrush");
+            HeroStatusText.Foreground = GetBrush("DangerBrush");
+            HeroStatusText.Text = "失败";
+        }
+        else
+        {
+            HeroStatusBadge.Background = GetBrush("HeroChipBrush");
+            HeroStatusDot.Fill = GetBrush("TextPlaceholderBrush");
+            HeroStatusText.Foreground = GetBrush("HeroSubBrush");
+            HeroStatusText.Text = "未测";
+        }
+
+        HeroTestButton.Content = _activeProvider.IsTesting ? "测试中..." : "测试";
+        HeroTestButton.IsEnabled = !_activeProvider.IsTesting;
+    }
+
+    private void ApplySearchFilter()
+    {
+        _searchDebouncer.Cancel();
+
+        var standby = _allProviders.Where(p => !p.IsActive);
+        List<Provider> visible;
+        if (string.IsNullOrWhiteSpace(_searchKeyword))
+        {
+            visible = standby.ToList();
+        }
+        else
+        {
+            var keyword = _searchKeyword.Trim();
+            visible = standby.Where(p =>
+                p.MatchesSearchKeyword(keyword) ||
+                (p.GetEffectiveTestModel(_cachedSettings)?.Contains(keyword, StringComparison.OrdinalIgnoreCase) ?? false)
+            ).ToList();
+        }
+
+        ProvidersItemsControl.ItemsSource = visible;
+        if (visible.Count == 0)
+        {
+            EmptyListTextBlock.Text = string.IsNullOrWhiteSpace(_searchKeyword)
+                ? (_activeProvider is null ? "暂无供应商，点击右上角新增" : "暂无备用线路")
+                : "未找到匹配的备用供应商";
+            EmptyListTextBlock.IsVisible = true;
+        }
+        else
+        {
+            EmptyListTextBlock.IsVisible = false;
+        }
     }
 
     private void SearchTextBox_TextChanged(object? sender, TextChangedEventArgs e)
@@ -685,25 +1013,7 @@ public partial class MainWindow : Window
         }
 
         _searchKeyword = newKeyword;
-
-        // 输入停顿后再过滤，避免输入法拼写期逐字重建列表。
         _searchDebouncer.Restart();
-    }
-
-    private async void ProviderCard_PointerPressed(object? sender, PointerPressedEventArgs e)
-    {
-        if (e.ClickCount != 2 || sender is not Control { DataContext: Provider provider } card)
-        {
-            return;
-        }
-
-        if (IsClickFromInteractiveElement(e.Source as StyledElement, card))
-        {
-            return;
-        }
-
-        await OpenEditProviderDialogAsync(provider);
-        e.Handled = true;
     }
 
     private static bool IsClickFromInteractiveElement(StyledElement? source, StyledElement container)
@@ -716,7 +1026,7 @@ public partial class MainWindow : Window
                 return true;
             }
 
-            current = current.Parent as StyledElement;
+            current = current.Parent;
         }
 
         return false;
@@ -725,24 +1035,7 @@ public partial class MainWindow : Window
     private int GetNextSortOrder()
     {
         var providers = _databaseService.GetProviders(_currentToolType);
-        if (providers.Count == 0)
-        {
-            return 1;
-        }
-
-        return providers.Max(item => item.SortOrder) + 1;
-    }
-
-    private string GetCurrentProviderId()
-    {
-        return SessionService.GetProviderIdForToolType(_currentToolType);
-    }
-
-    private void UpdateTabButtons()
-    {
-        SetTabButtonSelectedState(CodexTabButton, _currentToolType == 0);
-        SetTabButtonSelectedState(ClaudeTabButton, _currentToolType == 1);
-        SetTabButtonSelectedState(GrokTabButton, _currentToolType == 2);
+        return providers.Count == 0 ? 1 : providers.Max(p => p.SortOrder) + 1;
     }
 
     private static string BuildOpenUrl(string input)
@@ -753,23 +1046,17 @@ public partial class MainWindow : Window
             normalized = $"https://{normalized}";
         }
 
-        return Regex.Replace(normalized, @"/v1/?(?=($|[?#]))", string.Empty, RegexOptions.IgnoreCase);
+        return Regex.Replace(
+            normalized,
+            @"/v1/?(?=($|[?#]))",
+            string.Empty,
+            RegexOptions.IgnoreCase);
     }
 
-    private static void SetTabButtonSelectedState(Button button, bool isSelected)
+    private IBrush GetBrush(string resourceKey)
     {
-        if (isSelected)
-        {
-            button.Background = global::Avalonia.Media.Brush.Parse("#2563EB");
-            button.Foreground = global::Avalonia.Media.Brushes.White;
-            button.BorderBrush = global::Avalonia.Media.Brush.Parse("#1D4ED8");
-            button.BorderThickness = new global::Avalonia.Thickness(1);
-            return;
-        }
-
-        button.Background = global::Avalonia.Media.Brushes.White;
-        button.Foreground = global::Avalonia.Media.Brush.Parse("#111827");
-        button.BorderBrush = global::Avalonia.Media.Brush.Parse("#D1D5DB");
-        button.BorderThickness = new global::Avalonia.Thickness(1);
+        return this.TryFindResource(resourceKey, out var res) && res is IBrush brush
+            ? brush
+            : Brushes.Transparent;
     }
 }

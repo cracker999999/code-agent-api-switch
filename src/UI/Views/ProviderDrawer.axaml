@@ -1,0 +1,191 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="APISwitch.UI.Views.ProviderDrawer"
+             Background="{StaticResource WinCanvasBrush}">
+  <Border BorderBrush="{StaticResource BorderStrongBrush}"
+          BorderThickness="1,0,0,0"
+          Background="{StaticResource WinCanvasBrush}"
+          Padding="18,16">
+    <Grid RowDefinitions="Auto,*,Auto">
+      <Grid Margin="0,0,0,12">
+        <TextBlock x:Name="DrawerTitleTextBlock"
+                   Text="供应商"
+                   FontSize="15"
+                   FontWeight="Bold"
+                   Foreground="{StaticResource TextPrimaryBrush}"
+                   VerticalAlignment="Center" />
+        <Button Classes="air-btn air-sm air-ghost"
+                Width="28"
+                Padding="0"
+                HorizontalAlignment="Right"
+                Click="CancelButton_Click"
+                Content="✕" />
+      </Grid>
+
+      <Grid Grid.Row="1" RowDefinitions="Auto,*">
+        <Border Background="{StaticResource WinSurfaceBrush}"
+                BorderBrush="{StaticResource BorderDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="14,12"
+                Margin="0,0,0,10">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="*,10,*">
+              <StackPanel Grid.Column="0" Spacing="5">
+                <TextBlock Text="名称" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBox x:Name="NameTextBox" Classes="air-input" />
+              </StackPanel>
+              <StackPanel Grid.Column="2" Spacing="5">
+                <TextBlock Text="备注" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBox x:Name="RemarkTextBox" Classes="air-input" />
+              </StackPanel>
+            </Grid>
+
+            <StackPanel Spacing="6">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="BaseUrl" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
+                  <CheckBox x:Name="UseChatCompletionsCheckBox"
+                            Content="Chat 适配"
+                            ToolTip.Tip="适配 /chat/completions"
+                            FontSize="12"
+                            Foreground="{StaticResource TextSecondaryBrush}"
+                            IsCheckedChanged="AdapterCheckBox_Checked"
+                            IsVisible="False" />
+                  <CheckBox x:Name="UseGeminiNativeCheckBox"
+                            Content="Gemini 适配"
+                            ToolTip.Tip="适配 Gemini generateContent"
+                            FontSize="12"
+                            Foreground="{StaticResource TextSecondaryBrush}"
+                            IsCheckedChanged="AdapterCheckBox_Checked"
+                            IsVisible="False" />
+                </StackPanel>
+              </Grid>
+              <TextBox x:Name="BaseUrlTextBox" Classes="air-input" FontFamily="Consolas, Menlo, monospace" />
+              <Border Background="{StaticResource HeroSoftBrush}"
+                      BorderBrush="{StaticResource HeroBorderBrush}"
+                      BorderThickness="1"
+                      CornerRadius="7"
+                      Padding="10,6"
+                      IsVisible="{Binding IsChecked, ElementName=UseGeminiNativeCheckBox}">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="14">
+                  <CheckBox x:Name="UseGeminiNonStreamingCheckBox"
+                            Content="非流式请求"
+                            FontSize="12"
+                            Foreground="{StaticResource TextSecondaryBrush}" />
+                  <CheckBox x:Name="ReplaceGeminiSystemPromptCheckBox"
+                            Content="替换系统提示词"
+                            FontSize="12"
+                            Foreground="{StaticResource TextSecondaryBrush}" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+
+            <StackPanel Spacing="5">
+              <TextBlock Text="ApiKey" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" />
+              <TextBox x:Name="ApiKeyTextBox" Classes="air-input" FontFamily="Consolas, Menlo, monospace" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Row="1"
+                Background="{StaticResource WinSurfaceBrush}"
+                BorderBrush="{StaticResource BorderDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="14,12">
+          <Grid RowDefinitions="Auto,Auto,Auto,Auto,*">
+            <Grid Margin="0,0,0,6">
+              <TextBlock Text="测试模型"
+                         FontSize="12"
+                         FontWeight="SemiBold"
+                         Foreground="{StaticResource TextSecondaryBrush}"
+                         VerticalAlignment="Center" />
+              <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+                <Button x:Name="TestModelButton"
+                        Classes="air-btn air-sm air-soft"
+                        Click="TestModelButton_Click"
+                        Content="测试模型" />
+                <Button x:Name="FetchModelsButton"
+                        Classes="air-btn air-sm"
+                        Click="FetchModelsButton_Click"
+                        Content="获取模型" />
+              </StackPanel>
+            </Grid>
+
+            <TextBox x:Name="TestModelTextBox"
+                     Grid.Row="1"
+                     Classes="air-input"
+                     FontFamily="Consolas, Menlo, monospace"
+                     Margin="0,0,0,8" />
+
+            <TextBox x:Name="ModelSearchTextBox"
+                     Grid.Row="2"
+                     Classes="air-input"
+                     Padding="6,0,10,0"
+                     Height="32"
+                     MinHeight="32"
+                     Margin="0,0,0,8"
+                     Watermark="输入关键字过滤模型（双击填入测试模型）..."
+                     TextChanged="ModelSearchTextBox_TextChanged">
+              <TextBox.InnerLeftContent>
+                <Path Data="M11,11 L15.5,15.5 M12,7 A5,5 0 1 1 2,7 A5,5 0 1 1 12,7 Z"
+                      Stroke="{StaticResource TextMutedBrush}"
+                      StrokeThickness="1.5"
+                      StrokeLineCap="Round"
+                      Width="14"
+                      Height="14"
+                      Stretch="Uniform"
+                      Margin="10,0,0,0"
+                      VerticalAlignment="Center" />
+              </TextBox.InnerLeftContent>
+            </TextBox>
+
+            <SelectableTextBlock x:Name="ModelErrorTextBlock"
+                                 Grid.Row="3"
+                                 Margin="0,0,0,6"
+                                 FontSize="12"
+                                 Foreground="{StaticResource DangerBrush}"
+                                 TextWrapping="Wrap"
+                                 IsVisible="False" />
+
+            <Border Grid.Row="4"
+                    Background="{StaticResource WinSoftBrush}"
+                    BorderBrush="{StaticResource BorderDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="5">
+              <ListBox x:Name="ModelListBox"
+                       Background="Transparent"
+                       BorderThickness="0"
+                       ScrollViewer.AllowAutoHide="False"
+                       ScrollViewer.VerticalScrollBarVisibility="Auto"
+                       ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding}"
+                               FontFamily="Consolas, Menlo, monospace"
+                               FontSize="12.5"
+                               Foreground="{StaticResource TextPrimaryBrush}"
+                               DoubleTapped="ModelListBoxItem_DoubleTapped" />
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </Border>
+          </Grid>
+        </Border>
+      </Grid>
+
+      <Grid Grid.Row="2" Margin="0,12,0,0">
+        <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Left">
+          <Button x:Name="QuickCopyButton" Classes="air-btn air-sm" Click="QuickCopyButton_Click" Content="快速复制" />
+          <Button x:Name="QuickPasteButton" Classes="air-btn air-sm" Click="QuickPasteButton_Click" Content="快速粘贴" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+          <Button Classes="air-btn" MinWidth="74" Click="CancelButton_Click" Content="取消" />
+          <Button Classes="air-btn air-primary" MinWidth="74" Click="ConfirmButton_Click" Content="保存" />
+        </StackPanel>
+      </Grid>
+    </Grid>
+  </Border>
+</UserControl>

@@ -1,18 +1,26 @@
 using System.Collections.ObjectModel;
-using System.Windows;
 using APISwitch.Models;
 using APISwitch.Services;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 
-namespace WPF.Views;
+namespace APISwitch.UI.Views;
 
-public partial class ModelSearchDialog : Window
+public partial class ModelSearchPanel : UserControl
 {
     private readonly IReadOnlyList<Provider> _providers;
-    private readonly ModelDiscoveryService _modelDiscoveryService;
+    private readonly ModelDiscoveryService? _modelDiscoveryService;
     private readonly ObservableCollection<ModelSearchResult> _matches = new();
     private CancellationTokenSource? _searchCancellation;
 
-    public ModelSearchDialog(IReadOnlyList<Provider> providers, ModelDiscoveryService modelDiscoveryService)
+    public ModelSearchPanel()
+    {
+        _providers = [];
+        InitializeComponent();
+    }
+
+    public ModelSearchPanel(IReadOnlyList<Provider> providers, ModelDiscoveryService modelDiscoveryService)
     {
         _providers = providers;
         _modelDiscoveryService = modelDiscoveryService;
@@ -20,12 +28,31 @@ public partial class ModelSearchDialog : Window
         ResultsItemsControl.ItemsSource = _matches;
         ProgressTextBlock.Text = providers.Count == 0 ? "暂无供应商" : $"共 {providers.Count} 个供应商";
         Loaded += (_, _) => ModelIdTextBox.Focus();
-        // 关闭窗口必须取消本批请求，避免在后台继续查询供应商。
-        Closed += (_, _) => _searchCancellation?.Cancel();
     }
 
-    private async void SearchButton_Click(object sender, RoutedEventArgs e)
+    public void DisposeView()
     {
+        _searchCancellation?.Cancel();
+        _matches.Clear();
+        ResultsItemsControl.ItemsSource = null;
+        Content = null;
+    }
+
+    private void ModelIdTextBox_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            SearchButton_Click(sender, e);
+        }
+    }
+
+    private async void SearchButton_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_modelDiscoveryService is null)
+        {
+            return;
+        }
+
         if (_searchCancellation is not null)
         {
             _searchCancellation.Cancel();
@@ -43,7 +70,7 @@ public partial class ModelSearchDialog : Window
 
         _matches.Clear();
         ErrorsTextBox.Text = string.Empty;
-        ErrorsExpander.Visibility = Visibility.Collapsed;
+        ErrorsContainer.IsVisible = false;
         if (_providers.Count == 0)
         {
             ProgressTextBlock.Text = "暂无供应商";
@@ -73,7 +100,7 @@ public partial class ModelSearchDialog : Window
                     failed++;
                     ErrorsTextBox.Text += $"{result.Provider.Name}（{result.ToolName}）\n{result.ErrorMessage}\n\n";
                     ErrorsExpander.Header = $"查询失败（{failed}）";
-                    ErrorsExpander.Visibility = Visibility.Visible;
+                    ErrorsContainer.IsVisible = true;
                 }
 
                 ProgressTextBlock.Text = completed < _providers.Count

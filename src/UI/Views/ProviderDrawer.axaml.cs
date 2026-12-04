@@ -1,47 +1,60 @@
-using APISwitch.UI.Services;
+using System.Text.Json;
 using APISwitch.Models;
 using APISwitch.Services;
+using APISwitch.UI.Services;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
-using System.Text.Json;
 
 namespace APISwitch.UI.Views;
 
-public partial class ProviderDialog : Window
+public partial class ProviderDrawer : UserControl
 {
     private const string ProviderClipboardType = "APISwitch.ProviderClipboard";
     private const int ProviderClipboardVersion = 1;
 
-    private readonly ModelDiscoveryService _modelDiscoveryService;
-    private readonly ApiTestService _apiTestService;
-    private readonly SearchDebouncer _modelSearchDebouncer;
-    private List<string> _allModels = new();
-
     private readonly Provider _provider;
+    private readonly ModelDiscoveryService? _modelDiscoveryService;
+    private readonly ApiTestService? _apiTestService;
+    private readonly SearchDebouncer _modelSearchDebouncer;
+    private readonly Action<Provider>? _onSave;
+    private readonly Action? _onCancel;
+    private List<string> _allModels = [];
 
+    private Window? OwnerWindow => TopLevel.GetTopLevel(this) as Window;
     private bool IsGeminiNativeSelected => _provider.ToolType is 0 or 1 && UseGeminiNativeCheckBox.IsChecked == true;
-
     private bool ShouldReplaceGeminiSystemPrompt => IsGeminiNativeSelected && ReplaceGeminiSystemPromptCheckBox.IsChecked == true;
-
     private bool ShouldUseGeminiNonStreaming => IsGeminiNativeSelected && UseGeminiNonStreamingCheckBox.IsChecked == true;
 
-    public ProviderDialog(int toolType, AppSettingsService appSettingsService)
+    public ProviderDrawer()
+    {
+        _provider = new Provider();
+        _modelSearchDebouncer = new SearchDebouncer(ApplyModelFilter);
+        InitializeComponent();
+    }
+
+    public ProviderDrawer(
+        int toolType,
+        AppSettingsService appSettingsService,
+        Action<Provider> onSave,
+        Action onCancel)
     {
         InitializeComponent();
+        _onSave = onSave;
+        _onCancel = onCancel;
         _apiTestService = new ApiTestService(appSettingsService);
         _modelDiscoveryService = new ModelDiscoveryService(_apiTestService);
         _modelSearchDebouncer = new SearchDebouncer(ApplyModelFilter);
-
         _provider = new Provider
         {
             ToolType = toolType,
             IsActive = false
         };
+
         UseChatCompletionsCheckBox.IsVisible = toolType is 0 or 1;
         UseGeminiNativeCheckBox.IsVisible = toolType is 0 or 1;
-
-        Title = toolType switch
+        DrawerTitleTextBlock.Text = toolType switch
         {
             0 => "新增供应商（Codex）",
             1 => "新增供应商（Claude Code）",
@@ -49,23 +62,22 @@ public partial class ProviderDialog : Window
             _ => "新增供应商"
         };
 
-        var settings = appSettingsService.Load();
-        TestModelTextBox.Watermark = toolType switch
-        {
-            0 => settings.CodexTestModel,
-            1 => settings.ClaudeTestModel,
-            2 => settings.GrokTestModel,
-            _ => string.Empty
-        };
+        ApplyDefaultModelWatermark(toolType, appSettingsService.Load());
+        Loaded += (_, _) => NameTextBox.Focus();
     }
 
-    public ProviderDialog(Provider provider, AppSettingsService appSettingsService)
+    public ProviderDrawer(
+        Provider provider,
+        AppSettingsService appSettingsService,
+        Action<Provider> onSave,
+        Action onCancel)
     {
         InitializeComponent();
+        _onSave = onSave;
+        _onCancel = onCancel;
         _apiTestService = new ApiTestService(appSettingsService);
         _modelDiscoveryService = new ModelDiscoveryService(_apiTestService);
         _modelSearchDebouncer = new SearchDebouncer(ApplyModelFilter);
-
         _provider = new Provider
         {
             Id = provider.Id,
@@ -83,10 +95,10 @@ public partial class ProviderDialog : Window
             ReplaceGeminiSystemPrompt = provider.ReplaceGeminiSystemPrompt,
             UseGeminiNonStreaming = provider.UseGeminiNonStreaming
         };
+
         UseChatCompletionsCheckBox.IsVisible = _provider.ToolType is 0 or 1;
         UseGeminiNativeCheckBox.IsVisible = _provider.ToolType is 0 or 1;
-
-        Title = "编辑供应商";
+        DrawerTitleTextBlock.Text = "编辑供应商";
 
         NameTextBox.Text = _provider.Name;
         RemarkTextBox.Text = _provider.Remark;
@@ -97,8 +109,20 @@ public partial class ProviderDialog : Window
         UseGeminiNativeCheckBox.IsChecked = _provider.UseGeminiNative;
         ReplaceGeminiSystemPromptCheckBox.IsChecked = _provider.ReplaceGeminiSystemPrompt;
         UseGeminiNonStreamingCheckBox.IsChecked = _provider.UseGeminiNonStreaming;
-        var settings = appSettingsService.Load();
-        TestModelTextBox.Watermark = _provider.ToolType switch
+        ApplyDefaultModelWatermark(_provider.ToolType, appSettingsService.Load());
+    }
+
+    public void DisposeView()
+    {
+        _modelSearchDebouncer.Cancel();
+        _allModels = [];
+        ModelListBox.ItemsSource = null;
+        Content = null;
+    }
+
+    private void ApplyDefaultModelWatermark(int toolType, AppSettings settings)
+    {
+        TestModelTextBox.Watermark = toolType switch
         {
             0 => settings.CodexTestModel,
             1 => settings.ClaudeTestModel,
@@ -115,9 +139,14 @@ public partial class ProviderDialog : Window
         var apiKey = ApiKeyTextBox.Text?.Trim() ?? string.Empty;
         var testModel = TestModelTextBox.Text?.Trim() ?? string.Empty;
 
-        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(baseUrl) || string.IsNullOrWhiteSpace(apiKey))
+        if (string.IsNullOrWhiteSpace(name) ||
+            string.IsNullOrWhiteSpace(baseUrl) ||
+            string.IsNullOrWhiteSpace(apiKey))
         {
-            await DialogService.ShowInfoAsync(this, "提示", "Name、BaseUrl、ApiKey 不能为空");
+            if (OwnerWindow is { } owner)
+            {
+                await DialogService.ShowInfoAsync(owner, "提示", "Name、BaseUrl、ApiKey 不能为空");
+            }
             return;
         }
 
@@ -131,16 +160,21 @@ public partial class ProviderDialog : Window
         _provider.ReplaceGeminiSystemPrompt = ShouldReplaceGeminiSystemPrompt;
         _provider.UseGeminiNonStreaming = ShouldUseGeminiNonStreaming;
 
-        Close(_provider);
+        _onSave?.Invoke(_provider);
     }
 
     private void CancelButton_Click(object? sender, RoutedEventArgs e)
     {
-        Close(null);
+        _onCancel?.Invoke();
     }
 
     private async void QuickCopyButton_Click(object? sender, RoutedEventArgs e)
     {
+        if (OwnerWindow is not { } owner)
+        {
+            return;
+        }
+
         var payload = new ProviderClipboardPayload
         {
             Type = ProviderClipboardType,
@@ -159,38 +193,42 @@ public partial class ProviderDialog : Window
             }
         };
 
-        var content = JsonSerializer.Serialize(payload, new JsonSerializerOptions
-        {
-            WriteIndented = true
-        });
-
-        await ClipboardService.CopyTextAsync(this, content);
+        var content = JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true });
+        await ClipboardService.CopyTextAsync(owner, content);
     }
 
     private async void QuickPasteButton_Click(object? sender, RoutedEventArgs e)
     {
-        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
-        if (clipboard is null)
+        if (OwnerWindow is not { } owner)
         {
-            await DialogService.ShowErrorAsync(this, "错误", "粘贴失败：无法访问剪贴板");
             return;
         }
 
-        var clipboardContent = await clipboard.GetTextAsync();
+        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+        if (clipboard is null)
+        {
+            await DialogService.ShowErrorAsync(owner, "错误", "粘贴失败：无法访问剪贴板");
+            return;
+        }
+
+        var clipboardContent = await clipboard.TryGetTextAsync();
         if (string.IsNullOrWhiteSpace(clipboardContent))
         {
-            await DialogService.ShowInfoAsync(this, "提示", "剪贴板为空");
+            await DialogService.ShowInfoAsync(owner, "提示", "剪贴板为空");
             return;
         }
 
         ProviderClipboardPayload? payload;
         try
         {
-            payload = JsonSerializer.Deserialize<ProviderClipboardPayload>(clipboardContent);
+            payload = JsonSerializer.Deserialize<ProviderClipboardPayload>(clipboardContent, new JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true
+            });
         }
         catch (JsonException ex)
         {
-            await DialogService.ShowErrorAsync(this, "错误", $"粘贴失败：结构化内容格式错误。{ex.Message}");
+            await DialogService.ShowErrorAsync(owner, "错误", $"粘贴失败：结构化内容格式错误。{ex.Message}");
             return;
         }
 
@@ -200,7 +238,7 @@ public partial class ProviderDialog : Window
             !string.Equals(payload.Type, ProviderClipboardType, StringComparison.Ordinal) ||
             payload.Version != ProviderClipboardVersion)
         {
-            await DialogService.ShowErrorAsync(this, "错误", "粘贴失败：剪贴板内容不是有效的供应商结构化数据");
+            await DialogService.ShowErrorAsync(owner, "错误", "粘贴失败：剪贴板内容不是有效的供应商结构化数据");
             return;
         }
 
@@ -217,7 +255,6 @@ public partial class ProviderDialog : Window
 
     private void AdapterCheckBox_Checked(object? sender, RoutedEventArgs e)
     {
-        // 两种上游协议互斥，切换时沿用当前工具的本地代理。
         if (sender == UseGeminiNativeCheckBox && UseGeminiNativeCheckBox.IsChecked == true)
             UseChatCompletionsCheckBox.IsChecked = false;
         else if (sender == UseChatCompletionsCheckBox && UseChatCompletionsCheckBox.IsChecked == true)
@@ -226,6 +263,11 @@ public partial class ProviderDialog : Window
 
     private async void FetchModelsButton_Click(object? sender, RoutedEventArgs e)
     {
+        if (_modelDiscoveryService is null)
+        {
+            return;
+        }
+
         var originalContent = FetchModelsButton.Content;
         FetchModelsButton.IsEnabled = false;
         FetchModelsButton.Content = "获取中...";
@@ -233,11 +275,10 @@ public partial class ProviderDialog : Window
         try
         {
             var probeProvider = BuildProbeProvider(includeTestModel: false);
-
             var result = await _modelDiscoveryService.GetModelsAsync(probeProvider);
             if (!result.Success)
             {
-                _allModels = new List<string>();
+                _allModels = [];
                 ModelListBox.ItemsSource = _allModels;
                 ModelErrorTextBlock.Text = result.ErrorMessage;
                 ModelErrorTextBlock.IsVisible = true;
@@ -267,6 +308,11 @@ public partial class ProviderDialog : Window
 
     private async void TestModelButton_Click(object? sender, RoutedEventArgs e)
     {
+        if (_apiTestService is null || OwnerWindow is not { } owner)
+        {
+            return;
+        }
+
         var originalContent = TestModelButton.Content;
         TestModelButton.IsEnabled = false;
         TestModelButton.Content = "测试中...";
@@ -274,19 +320,18 @@ public partial class ProviderDialog : Window
         try
         {
             var probeProvider = BuildProbeProvider(includeTestModel: true);
-
             var result = await _apiTestService.TestProviderAsync(probeProvider);
             if (result.Success)
             {
-                await DialogService.ShowInfoAsync(this, "测试成功", $"供应商：{probeProvider.Name}\n响应时间：{result.ResponseTimeMs ?? 0} ms");
+                await DialogService.ShowInfoAsync(owner, "测试成功", $"供应商：{probeProvider.Name}\n响应时间：{result.ResponseTimeMs ?? 0} ms");
                 return;
             }
 
-            await DialogService.ShowErrorAsync(this, "测试失败", $"供应商：{probeProvider.Name}\n{result.Message}");
+            await DialogService.ShowErrorAsync(owner, "测试失败", $"供应商：{probeProvider.Name}\n{result.Message}");
         }
         catch (Exception ex)
         {
-            await DialogService.ShowErrorAsync(this, "测试失败", $"测试过程异常：{ex.Message}");
+            await DialogService.ShowErrorAsync(owner, "测试失败", $"测试过程异常：{ex.Message}");
         }
         finally
         {
@@ -297,14 +342,12 @@ public partial class ProviderDialog : Window
 
     private void ModelSearchTextBox_TextChanged(object? sender, TextChangedEventArgs e)
     {
-        // 输入停顿后再过滤，避免输入法拼写期逐字重建列表。
         _modelSearchDebouncer.Restart();
     }
 
     private void ModelListBoxItem_DoubleTapped(object? sender, TappedEventArgs e)
     {
-        if (sender is not Control { DataContext: string model } ||
-            string.IsNullOrWhiteSpace(model))
+        if (sender is not TextBlock { DataContext: string model } || string.IsNullOrWhiteSpace(model))
         {
             return;
         }
@@ -324,13 +367,12 @@ public partial class ProviderDialog : Window
             UseGeminiNative = IsGeminiNativeSelected,
             ReplaceGeminiSystemPrompt = ShouldReplaceGeminiSystemPrompt,
             UseGeminiNonStreaming = ShouldUseGeminiNonStreaming,
-            TestModel = includeTestModel ? (TestModelTextBox.Text?.Trim() ?? string.Empty) : string.Empty
+            TestModel = includeTestModel ? TestModelTextBox.Text?.Trim() ?? string.Empty : string.Empty
         };
     }
 
     private void ApplyModelFilter()
     {
-        // 已同步到最新关键字，取消待触发的防抖过滤，避免重复刷新列表。
         _modelSearchDebouncer.Cancel();
 
         var keyword = ModelSearchTextBox.Text?.Trim() ?? string.Empty;
@@ -340,18 +382,15 @@ public partial class ProviderDialog : Window
             return;
         }
 
-        var filtered = _allModels
+        ModelListBox.ItemsSource = _allModels
             .Where(model => model.Contains(keyword, StringComparison.OrdinalIgnoreCase))
             .ToList();
-        ModelListBox.ItemsSource = filtered;
     }
 
     private sealed class ProviderClipboardPayload
     {
         public string Type { get; set; } = string.Empty;
-
         public int Version { get; set; }
-
         public ProviderClipboardData? Provider { get; set; }
     }
 }

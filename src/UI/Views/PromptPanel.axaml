@@ -1,0 +1,91 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:models="clr-namespace:APISwitch.Models;assembly=Core"
+             x:Class="APISwitch.UI.Views.PromptPanel"
+             Background="{StaticResource WinCanvasBrush}">
+  <Grid RowDefinitions="Auto,*">
+    <Grid Margin="0,0,0,12" ColumnDefinitions="*,Auto">
+      <TextBlock Text="Prompt 收藏夹"
+                 FontSize="16"
+                 FontWeight="Bold"
+                 Foreground="{StaticResource TextPrimaryBrush}"
+                 VerticalAlignment="Center" />
+      <Button x:Name="AddPromptButton"
+              Grid.Column="1"
+              Classes="air-btn air-primary"
+              Click="AddPromptButton_Click">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <Path Data="M6,1 L6,11 M1,6 L11,6"
+                Stroke="White"
+                StrokeThickness="1.8"
+                StrokeLineCap="Round"
+                Width="11"
+                Height="11"
+                VerticalAlignment="Center" />
+          <TextBlock Text="新增" VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
+    </Grid>
+
+    <Grid Grid.Row="1">
+      <ScrollViewer VerticalScrollBarVisibility="Auto"
+                    HorizontalScrollBarVisibility="Disabled">
+        <ItemsControl x:Name="PromptItemsControl" Margin="0,0,4,0">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="models:PromptItem">
+              <Border Margin="0,0,0,10"
+                      Padding="16,14"
+                      Background="{StaticResource WinSurfaceBrush}"
+                      BorderBrush="{StaticResource BorderDefaultBrush}"
+                      BorderThickness="1"
+                      CornerRadius="10">
+                <Grid RowDefinitions="Auto,Auto">
+                  <TextBox Text="{Binding Content}"
+                           IsReadOnly="True"
+                           AcceptsReturn="True"
+                           TextWrapping="Wrap"
+                           FontSize="13"
+                           Foreground="{StaticResource TextPrimaryBrush}"
+                           MinHeight="48"
+                           MaxHeight="220"
+                           Padding="0"
+                           BorderThickness="0"
+                           Background="Transparent"
+                           ScrollViewer.VerticalScrollBarVisibility="Auto" />
+
+                  <Border Grid.Row="1"
+                          Margin="0,12,0,0"
+                          Padding="0,10,0,0"
+                          BorderBrush="{StaticResource BorderSubtleBrush}"
+                          BorderThickness="0,1,0,0">
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="6"
+                                HorizontalAlignment="Right">
+                      <Button Classes="air-btn air-sm air-primary"
+                              Click="CopyPromptButton_Click"
+                              Content="复制" />
+                      <Button Classes="air-btn air-sm"
+                              Click="EditPromptButton_Click"
+                              Content="编辑" />
+                      <Button Classes="air-btn air-sm air-danger"
+                              Click="DeletePromptButton_Click"
+                              Content="删除" />
+                    </StackPanel>
+                  </Border>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+
+      <TextBlock x:Name="EmptyPromptTextBlock"
+                 Text="暂无 Prompt"
+                 IsVisible="False"
+                 FontSize="13"
+                 Foreground="{StaticResource TextMutedBrush}"
+                 HorizontalAlignment="Center"
+                 VerticalAlignment="Center" />
+    </Grid>
+  </Grid>
+</UserControl>

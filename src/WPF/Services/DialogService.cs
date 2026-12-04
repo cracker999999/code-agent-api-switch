@@ -26,6 +26,11 @@ internal static class DialogService
 
     private static bool ShowMessage(Window? owner, string title, string message, bool showCancel = false)
     {
+        var canvasBrush = TryFindBrush("WinCanvasBrush", "#F5F7FB");
+        var textBrush = TryFindBrush("TextPrimaryBrush", "#1A2332");
+        var primaryStyle = TryFindStyle("AirPrimaryButtonStyle");
+        var defaultStyle = TryFindStyle("AirButtonStyle");
+
         // 用只读 TextBox 承载文字,自带选中 / 复制 / 右键菜单能力
         var textBox = new System.Windows.Controls.TextBox
         {
@@ -33,6 +38,8 @@ internal static class DialogService
             IsReadOnly = true,
             BorderThickness = new Thickness(0),
             Background = System.Windows.Media.Brushes.Transparent,
+            Foreground = textBrush,
+            FontSize = 13,
             TextWrapping = TextWrapping.Wrap,
             VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Auto,
             MaxHeight = 360,
@@ -44,12 +51,16 @@ internal static class DialogService
         var okButton = new System.Windows.Controls.Button
         {
             Content = showCancel ? "是(_Y)" : "确认",
-            MinWidth = 80,
+            MinWidth = 78,
             MinHeight = 32,
             HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
             IsDefault = true,
             IsCancel = !showCancel
         };
+        if (primaryStyle is not null)
+        {
+            okButton.Style = primaryStyle;
+        }
 
         var buttonRow = new System.Windows.Controls.StackPanel
         {
@@ -60,19 +71,24 @@ internal static class DialogService
 
         if (showCancel)
         {
-            buttonRow.Children.Add(new System.Windows.Controls.Button
+            var cancelButton = new System.Windows.Controls.Button
             {
                 Content = "否(_N)",
-                MinWidth = 80,
+                MinWidth = 78,
                 MinHeight = 32,
                 Margin = new Thickness(8, 0, 0, 0),
                 IsCancel = true
-            });
+            };
+            if (defaultStyle is not null)
+            {
+                cancelButton.Style = defaultStyle;
+            }
+            buttonRow.Children.Add(cancelButton);
         }
 
         var panel = new System.Windows.Controls.StackPanel
         {
-            Margin = new Thickness(20, 28, 20, 28),
+            Margin = new Thickness(22, 22, 22, 20),
             Children = { textBox, buttonRow }
         };
 
@@ -80,16 +96,35 @@ internal static class DialogService
         {
             Title = title,
             Owner = owner,
+            Background = canvasBrush,
             Content = panel,
             SizeToContent = SizeToContent.WidthAndHeight,
             WindowStartupLocation = owner is null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner,
             ResizeMode = ResizeMode.NoResize,
             ShowInTaskbar = owner is null,
-            MinWidth = 320
+            MinWidth = 340
         };
 
         okButton.Click += (_, _) => dialog.DialogResult = true;
         // 只有明确确认才返回 true；“否”、Esc 和关闭窗口都不得触发删除。
         return dialog.ShowDialog() == true;
+    }
+
+    private static System.Windows.Media.Brush TryFindBrush(string key, string fallbackHex)
+    {
+        if (System.Windows.Application.Current?.TryFindResource(key) is System.Windows.Media.Brush brush)
+        {
+            return brush;
+        }
+
+        var fallback = new System.Windows.Media.SolidColorBrush(
+            (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(fallbackHex));
+        fallback.Freeze();
+        return fallback;
+    }
+
+    private static Style? TryFindStyle(string key)
+    {
+        return System.Windows.Application.Current?.TryFindResource(key) as Style;
     }
 }

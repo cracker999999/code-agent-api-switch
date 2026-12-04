@@ -1,0 +1,108 @@
+<UserControl x:Class="WPF.Views.PromptPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:models="clr-namespace:APISwitch.Models;assembly=Core"
+             Background="{StaticResource WinCanvasBrush}">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Prompt 收藏夹"
+                       FontSize="16"
+                       FontWeight="Bold"
+                       Foreground="{StaticResource TextPrimaryBrush}"
+                       VerticalAlignment="Center" />
+            <Button x:Name="AddPromptButton"
+                    Grid.Column="1"
+                    Style="{StaticResource AirPrimaryButtonStyle}"
+                    Click="AddPromptButton_Click">
+                <StackPanel Orientation="Horizontal">
+                    <Path Data="M6,1 L6,11 M1,6 L11,6"
+                          Stroke="White"
+                          StrokeThickness="1.8"
+                          StrokeStartLineCap="Round"
+                          StrokeEndLineCap="Round"
+                          Width="12"
+                          Height="12"
+                          Margin="0,0,6,0"
+                          VerticalAlignment="Center" />
+                    <TextBlock Text="新增" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+        </Grid>
+
+        <Grid Grid.Row="1">
+            <ScrollViewer VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl x:Name="PromptItemsControl" Margin="0,0,4,0">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type models:PromptItem}">
+                            <Border Margin="0,0,0,10"
+                                    Padding="16,14"
+                                    Background="{StaticResource WinSurfaceBrush}"
+                                    BorderBrush="{StaticResource BorderDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="10">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+
+                                    <TextBox Text="{Binding Content}"
+                                             IsReadOnly="True"
+                                             AcceptsReturn="True"
+                                             TextWrapping="Wrap"
+                                             FontSize="13"
+                                             Foreground="{StaticResource TextPrimaryBrush}"
+                                             MinHeight="48"
+                                             MaxHeight="220"
+                                             Padding="0"
+                                             BorderThickness="0"
+                                             Background="Transparent"
+                                             VerticalScrollBarVisibility="Auto" />
+
+                                    <Border Grid.Row="1"
+                                            Margin="0,12,0,0"
+                                            Padding="0,10,0,0"
+                                            BorderBrush="{StaticResource BorderSubtleBrush}"
+                                            BorderThickness="0,1,0,0">
+                                        <StackPanel Orientation="Horizontal"
+                                                    HorizontalAlignment="Right">
+                                            <Button Style="{StaticResource AirPrimaryButtonStyle}"
+                                                    Height="28"
+                                                    FontSize="12"
+                                                    Padding="12,0"
+                                                    Click="CopyPromptButton_Click">复制</Button>
+                                            <Button Style="{StaticResource AirSmallButtonStyle}"
+                                                    Margin="6,0,0,0"
+                                                    Click="EditPromptButton_Click">编辑</Button>
+                                            <Button Style="{StaticResource AirDangerButtonStyle}"
+                                                    Margin="6,0,0,0"
+                                                    Click="DeletePromptButton_Click">删除</Button>
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <TextBlock x:Name="EmptyPromptTextBlock"
+                       Text="暂无 Prompt"
+                       Visibility="Collapsed"
+                       FontSize="13"
+                       Foreground="{StaticResource TextMutedBrush}"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center" />
+        </Grid>
+    </Grid>
+</UserControl>

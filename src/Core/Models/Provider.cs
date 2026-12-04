@@ -34,6 +34,10 @@ public class Provider
 
     public bool IsTestFailed => TestStatus == 2;
 
+    public bool IsTestUntested => TestStatus == 0;
+
+    public bool HasRemark => !string.IsNullOrWhiteSpace(Remark);
+
     public bool IsTesting { get; set; }
 
     public string ActivateButtonText => IsActive ? "使用中" : "启用";

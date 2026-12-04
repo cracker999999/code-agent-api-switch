@@ -1,0 +1,748 @@
+<UserControl x:Class="WPF.Views.SessionView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:po="http://schemas.microsoft.com/winfx/2006/xaml/presentation/options"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:md="clr-namespace:MdXaml;assembly=MdXaml"
+             xmlns:avalonEdit="http://icsharpcode.net/sharpdevelop/avalonedit"
+             xmlns:models="clr-namespace:APISwitch.Models;assembly=Core"
+             xmlns:views="clr-namespace:WPF.Views"
+             mc:Ignorable="po"
+             Background="#F5F7FB">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+        <views:SessionMessageContentConverter x:Key="SessionMessageContentConverter" />
+
+        <!-- 自带 Frozen 晴空冰川画刷，脱离 App.xaml 运行（如单元测试）也能完整渲染 -->
+        <SolidColorBrush x:Key="LocalSurfaceBrush" Color="#FFFFFF" po:Freeze="True" />
+        <SolidColorBrush x:Key="LocalSoftBrush" Color="#F7F9FC" po:Freeze="True" />
+        <SolidColorBrush x:Key="LocalHoverBrush" Color="#EFF4FA" po:Freeze="True" />
+        <SolidColorBrush x:Key="LocalTrackBrush" Color="#ECF1F7" po:Freeze="True" />
+        <SolidColorBrush x:Key="LocalBorderBrush" Color="#E6EDF5" po:Freeze="True" />
+        <SolidColorBrush x:Key="LocalBorderSubtleBrush" Color="#EFF4F9" po:Freeze="True" />
+        <SolidColorBrush x:Key="LocalHeroBorderBrush" Color="#C3DBFA" po:Freeze="True" />
+        <LinearGradientBrush x:Key="LocalHeroSoftBrush" StartPoint="0,0" EndPoint="1,1" po:Freeze="True">
+            <GradientStop Color="#F2F7FF" Offset="0.0" />
+            <GradientStop Color="#E4EFFD" Offset="1.0" />
+        </LinearGradientBrush>
+
+        <!-- 计划是不可变快照，单次绑定避免属性监听长期保留消息数据。 -->
+        <DataTemplate DataType="{x:Type models:PlanMessageView}">
+            <Border Background="#F7F8FA"
+                    BorderBrush="#E6EDF5"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Padding="12,10"
+                    Margin="0,0,0,10"
+                    MaxWidth="520"
+                    HorizontalAlignment="Left"
+                    ToolTip="{Binding TimestampText, Mode=OneTime}">
+                <StackPanel>
+                    <StackPanel.Resources>
+                        <Style TargetType="TextBox">
+                            <Setter Property="IsReadOnly" Value="True" />
+                            <Setter Property="IsUndoEnabled" Value="False" />
+                            <Setter Property="Background" Value="Transparent" />
+                            <Setter Property="BorderThickness" Value="0" />
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="FontFamily" Value="Consolas" />
+                            <Setter Property="FontSize" Value="12.5" />
+                            <Setter Property="Foreground" Value="#1A2332" />
+                            <Setter Property="TextWrapping" Value="Wrap" />
+                        </Style>
+                    </StackPanel.Resources>
+                    <TextBox Text="{Binding Title, Mode=OneTime}" FontWeight="SemiBold" />
+                    <Grid Visibility="{Binding HasExplanation, Mode=OneTime, Converter={StaticResource BooleanToVisibilityConverter}}"
+                          Margin="0,2,0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="18" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="└" FontFamily="Consolas" FontSize="12.5" Foreground="#8A97AA" />
+                        <TextBox Grid.Column="1" Text="{Binding Content, Mode=OneTime}" FontStyle="Italic" Foreground="#5A677A" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding Steps, Mode=OneTime}" Margin="16,2,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,1,0,1">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="18" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Marker, Mode=OneTime}" FontFamily="Segoe UI Symbol" FontSize="12.5"
+                                               Foreground="#5A677A"
+                                               AutomationProperties.Name="{Binding Status, Mode=OneTime}" />
+                                    <TextBox x:Name="StepText" Grid.Column="1" Text="{Binding Step, Mode=OneTime}" />
+                                </Grid>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsInProgress, Mode=OneTime}" Value="True">
+                                        <Setter TargetName="StepText" Property="Foreground" Value="#3166C4" />
+                                        <Setter TargetName="StepText" Property="FontWeight" Value="Bold" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <!-- 晴空冰川 Markdown 样式：覆盖 MdXaml 默认灰块与紫灰行内代码，全部静态资源 0 性能开销 -->
+        <Style x:Key="SessionMarkdownDocumentStyle"
+               TargetType="FlowDocument"
+               BasedOn="{x:Static md:MarkdownStyle.Compact}">
+            <Setter Property="Foreground" Value="#1A2332" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="PagePadding" Value="0" />
+            <Style.Resources>
+                <Style TargetType="Paragraph">
+                    <Setter Property="Margin" Value="0,2,0,6" />
+                    <Setter Property="Foreground" Value="#1A2332" />
+                    <Style.Triggers>
+                        <Trigger Property="Tag" Value="Heading1">
+                            <Setter Property="FontSize" Value="16" />
+                            <Setter Property="FontWeight" Value="Bold" />
+                            <Setter Property="Foreground" Value="#15253E" />
+                            <Setter Property="Margin" Value="0,10,0,4" />
+                        </Trigger>
+                        <Trigger Property="Tag" Value="Heading2">
+                            <Setter Property="FontSize" Value="14.5" />
+                            <Setter Property="FontWeight" Value="Bold" />
+                            <Setter Property="Foreground" Value="#15253E" />
+                            <Setter Property="Margin" Value="0,9,0,4" />
+                        </Trigger>
+                        <Trigger Property="Tag" Value="Heading3">
+                            <Setter Property="FontSize" Value="13.5" />
+                            <Setter Property="FontWeight" Value="SemiBold" />
+                            <Setter Property="Foreground" Value="#15253E" />
+                            <Setter Property="Margin" Value="0,7,0,3" />
+                        </Trigger>
+                        <Trigger Property="Tag" Value="Heading4">
+                            <Setter Property="FontSize" Value="13" />
+                            <Setter Property="FontWeight" Value="SemiBold" />
+                            <Setter Property="Foreground" Value="#476287" />
+                            <Setter Property="Margin" Value="0,6,0,2" />
+                        </Trigger>
+                        <Trigger Property="Tag" Value="CodeBlock">
+                            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas" />
+                            <Setter Property="FontSize" Value="12" />
+                            <Setter Property="Foreground" Value="#1A2332" />
+                            <Setter Property="Background" Value="#FFFFFF" />
+                            <Setter Property="BorderBrush" Value="#DCE6F4" />
+                            <Setter Property="BorderThickness" Value="1" />
+                            <Setter Property="Padding" Value="10,8" />
+                            <Setter Property="Margin" Value="0,6,0,8" />
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+
+                <!-- 行内代码（Run / Span Tag=CodeSpan）：晴空浅蓝底 + 深冰川蓝字 -->
+                <Style TargetType="Run">
+                    <Style.Triggers>
+                        <Trigger Property="Tag" Value="CodeSpan">
+                            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas" />
+                            <Setter Property="FontSize" Value="12" />
+                            <Setter Property="Foreground" Value="#2854A3" />
+                            <Setter Property="Background" Value="#EBF3FE" />
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+                <Style TargetType="Span">
+                    <Style.Triggers>
+                        <Trigger Property="Tag" Value="CodeSpan">
+                            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas" />
+                            <Setter Property="FontSize" Value="12" />
+                            <Setter Property="Foreground" Value="#2854A3" />
+                            <Setter Property="Background" Value="#EBF3FE" />
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+
+                <!-- 带语法高亮的代码块（AvalonEdit TextEditor） -->
+                <Style TargetType="{x:Type avalonEdit:TextEditor}">
+                    <Setter Property="FontFamily" Value="Cascadia Mono, Consolas" />
+                    <Setter Property="FontSize" Value="12" />
+                    <Setter Property="Foreground" Value="#1A2332" />
+                    <Setter Property="Background" Value="#FFFFFF" />
+                    <Setter Property="BorderBrush" Value="#DCE6F4" />
+                    <Setter Property="BorderThickness" Value="1" />
+                    <Setter Property="Padding" Value="10,8" />
+                    <Setter Property="Margin" Value="0,6,0,8" />
+                    <Setter Property="HorizontalScrollBarVisibility" Value="Auto" />
+                    <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+                </Style>
+
+                <!-- 引用块 -->
+                <Style TargetType="Section">
+                    <Style.Triggers>
+                        <Trigger Property="Tag" Value="Blockquote">
+                            <Setter Property="Background" Value="#F0F6FE" />
+                            <Setter Property="BorderBrush" Value="#7BA9EF" />
+                            <Setter Property="BorderThickness" Value="3,0,0,0" />
+                            <Setter Property="Padding" Value="10,6" />
+                            <Setter Property="Margin" Value="0,4,0,8" />
+                            <Setter Property="Foreground" Value="#476287" />
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+
+                <!-- 超链接 -->
+                <Style TargetType="Hyperlink">
+                    <Setter Property="Foreground" Value="#3166C4" />
+                    <Setter Property="TextDecorations" Value="{x:Null}" />
+                    <Style.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Foreground" Value="#224EA0" />
+                            <Setter Property="TextDecorations" Value="Underline" />
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+
+                <!-- 列表 -->
+                <Style TargetType="List">
+                    <Setter Property="Margin" Value="0,2,0,6" />
+                    <Setter Property="Padding" Value="22,0,0,0" />
+                    <Setter Property="MarkerOffset" Value="4" />
+                </Style>
+
+                <!-- 表格 -->
+                <Style TargetType="Table">
+                    <Setter Property="CellSpacing" Value="0" />
+                    <Setter Property="BorderThickness" Value="1" />
+                    <Setter Property="BorderBrush" Value="#DCE6F4" />
+                    <Setter Property="Background" Value="#FFFFFF" />
+                    <Setter Property="Margin" Value="0,6,0,8" />
+                </Style>
+                <Style TargetType="TableRowGroup">
+                    <Style.Triggers>
+                        <Trigger Property="Tag" Value="TableHeader">
+                            <Setter Property="FontWeight" Value="SemiBold" />
+                            <Setter Property="Background" Value="#ECF4FE" />
+                            <Setter Property="Foreground" Value="#15253E" />
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+                <Style TargetType="TableCell">
+                    <Setter Property="BorderThickness" Value="0,0,1,1" />
+                    <Setter Property="BorderBrush" Value="#E6EDF5" />
+                    <Setter Property="Padding" Value="8,5" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=TableRow}}" Value="EvenTableRow">
+                            <Setter Property="Background" Value="#F7FAFE" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Style.Resources>
+        </Style>
+
+        <!-- 方形圆角分段标签按钮（通过 Tag="Selected" 驱动状态，避免本地值覆盖 Hover Trigger） -->
+        <Style x:Key="SessionTabButtonStyle" TargetType="Button">
+            <Setter Property="Height" Value="30" />
+            <Setter Property="MinWidth" Value="96" />
+            <Setter Property="Padding" Value="14,0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="#5A677A" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="TabBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="TabBorder" Property="Background" Value="#F7FAFE" />
+                                <Setter Property="Foreground" Value="#1A2332" />
+                            </Trigger>
+                            <Trigger Property="Tag" Value="Selected">
+                                <Setter TargetName="TabBorder" Property="Background" Value="#FFFFFF" />
+                                <Setter TargetName="TabBorder" Property="BorderBrush" Value="#E6EDF5" />
+                                <Setter Property="Foreground" Value="#3166C4" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SessionActionButtonStyle" TargetType="Button">
+            <Setter Property="Height" Value="28" />
+            <Setter Property="MinWidth" Value="54" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Background" Value="#FFFFFF" />
+            <Setter Property="BorderBrush" Value="#E6EDF5" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="#5A677A" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="BtnBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="BtnBorder" Property="Background" Value="#F7F9FC" />
+                                <Setter TargetName="BtnBorder" Property="BorderBrush" Value="#D1DDEB" />
+                                <Setter Property="Foreground" Value="#1A2332" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="BtnBorder" Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SessionPrimaryActionButtonStyle" TargetType="Button" BasedOn="{StaticResource SessionActionButtonStyle}">
+            <Setter Property="Background" Value="#457FE4" />
+            <Setter Property="BorderBrush" Value="#457FE4" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="BtnBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="BtnBorder" Property="Background" Value="#356FD4" />
+                                <Setter TargetName="BtnBorder" Property="BorderBrush" Value="#356FD4" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="BtnBorder" Property="Opacity" Value="0.48" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SessionDangerActionButtonStyle" TargetType="Button" BasedOn="{StaticResource SessionActionButtonStyle}">
+            <Setter Property="BorderBrush" Value="#F9CFD3" />
+            <Setter Property="Foreground" Value="#D94854" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="BtnBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="BtnBorder" Property="Background" Value="#FEF2F3" />
+                                <Setter TargetName="BtnBorder" Property="BorderBrush" Value="#D94854" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="BtnBorder" Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SubagentToggleButtonStyle" TargetType="ToggleButton">
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Height" Value="18" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="#8A97AA" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Content" Value="▶" />
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="ToolTip" Value="展开或收起 subagent" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border Background="Transparent">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="#3166C4" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter Property="Content" Value="▼" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SessionListBoxItemStyle" TargetType="ListBoxItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,0,0,6" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Cursor" Value="Arrow" />
+            <Setter Property="Visibility"
+                    Value="{Binding IsVisible, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="ItemBorder"
+                                Background="{StaticResource LocalSoftBrush}"
+                                BorderBrush="Transparent"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="10,9">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Cursor" Value="Hand" />
+                                <Setter TargetName="ItemBorder" Property="Background" Value="{StaticResource LocalHoverBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="ItemBorder" Property="Background" Value="{StaticResource LocalHeroSoftBrush}" />
+                                <Setter TargetName="ItemBorder" Property="BorderBrush" Value="{StaticResource LocalHeroBorderBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Border HorizontalAlignment="Left"
+                Margin="0,0,0,12"
+                Background="{StaticResource LocalTrackBrush}"
+                BorderBrush="{StaticResource LocalBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="9"
+                Padding="3">
+            <StackPanel Orientation="Horizontal">
+                <Button x:Name="CodexTabButton"
+                        Style="{StaticResource SessionTabButtonStyle}"
+                        Margin="0,0,3,0"
+                        Click="CodexTabButton_Click">Codex</Button>
+                <Button x:Name="ClaudeTabButton"
+                        Style="{StaticResource SessionTabButtonStyle}"
+                        Margin="0,0,3,0"
+                        Click="ClaudeTabButton_Click">Claude Code</Button>
+                <Button x:Name="GrokTabButton"
+                        Style="{StaticResource SessionTabButtonStyle}"
+                        Click="GrokTabButton_Click">Grok</Button>
+            </StackPanel>
+        </Border>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="290" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- 左侧会话列表面板 -->
+            <Border Background="{StaticResource LocalSurfaceBrush}"
+                    BorderBrush="{StaticResource LocalBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="12">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Border BorderBrush="{StaticResource LocalBorderSubtleBrush}"
+                            BorderThickness="0,0,0,1"
+                            Padding="14,11">
+                        <TextBlock x:Name="SessionCountTextBlock"
+                                   FontSize="13"
+                                   FontWeight="SemiBold"
+                                   Foreground="#5A677A"
+                                   Text="会话列表 (0)" />
+                    </Border>
+
+                    <TextBox Grid.Row="1"
+                             x:Name="SessionSearchTextBox"
+                             Style="{DynamicResource SearchTextBoxStyle}"
+                             Tag="搜索会话..."
+                             Margin="10,10,10,8"
+                             TextChanged="SessionSearchTextBox_TextChanged" />
+
+                    <Grid Grid.Row="2" Margin="10,0,10,10">
+                        <!-- 分组高度差异较大，使用物理像素滚动以固定滚动范围，避免滑块尺寸随容器实现过程变化。 -->
+                        <ListBox x:Name="SessionListBox"
+                                 Background="Transparent"
+                                 BorderThickness="0"
+                                 ItemContainerStyle="{StaticResource SessionListBoxItemStyle}"
+                                 SelectionChanged="SessionListBox_SelectionChanged"
+                                 PreviewMouseWheel="SessionListBox_PreviewMouseWheel"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                 ScrollViewer.CanContentScroll="False"
+                                 VirtualizingPanel.IsVirtualizing="True"
+                                 VirtualizingPanel.VirtualizationMode="Recycling">
+                            <ListBox.GroupStyle>
+                                <GroupStyle>
+                                    <GroupStyle.ContainerStyle>
+                                        <Style TargetType="{x:Type GroupItem}">
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="{x:Type GroupItem}">
+                                                        <Expander Margin="0,0,0,6"
+                                                                  Loaded="GroupExpander_Loaded"
+                                                                  DataContextChanged="GroupExpander_DataContextChanged"
+                                                                  Expanded="GroupExpander_ExpandedChanged"
+                                                                  Collapsed="GroupExpander_ExpandedChanged">
+                                                            <Expander.Header>
+                                                                <TextBlock Text="{Binding Name}"
+                                                                           Margin="2,4,2,2"
+                                                                           FontSize="11.5"
+                                                                           FontWeight="SemiBold"
+                                                                           Foreground="#8A97AA"
+                                                                           TextTrimming="CharacterEllipsis" />
+                                                            </Expander.Header>
+                                                            <ItemsPresenter Margin="0,5,0,0" />
+                                                        </Expander>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Style>
+                                    </GroupStyle.ContainerStyle>
+                                </GroupStyle>
+                            </ListBox.GroupStyle>
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <VirtualizingStackPanel />
+                                </ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="18" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+
+                                        <Border Grid.RowSpan="2"
+                                                Width="{Binding IndentWidth}"
+                                                Background="Transparent" />
+                                        <ToggleButton Grid.Column="1"
+                                                      VerticalAlignment="Top"
+                                                      Style="{StaticResource SubagentToggleButtonStyle}"
+                                                      IsChecked="{Binding IsExpanded, Mode=OneWay}"
+                                                      Visibility="{Binding HasChildren, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                      Click="SubagentToggleButton_Click" />
+                                        <TextBlock Grid.Column="2"
+                                                   Text="{Binding Title}"
+                                                   ToolTip="{Binding Title}"
+                                                   FontSize="12.5"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="#1A2332"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Column="3"
+                                                   Margin="8,0,0,0"
+                                                   Text="{Binding FileSize}"
+                                                   FontSize="11"
+                                                   Foreground="#8A97AA"
+                                                   VerticalAlignment="Center"
+                                                   HorizontalAlignment="Right" />
+                                        <TextBlock Grid.Row="1"
+                                                   Grid.Column="2"
+                                                   Grid.ColumnSpan="2"
+                                                   Margin="0,4,0,0"
+                                                   Text="{Binding SecondaryText}"
+                                                   FontSize="11.5"
+                                                   Foreground="#8A97AA" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <TextBlock x:Name="SessionEmptyTextBlock"
+                                   Text="暂无会话"
+                                   FontSize="13"
+                                   Foreground="#8A97AA"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   Visibility="Collapsed" />
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- 右侧消息详情面板 -->
+            <Border Grid.Column="2"
+                    Background="{StaticResource LocalSurfaceBrush}"
+                    BorderBrush="{StaticResource LocalBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="12">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Border Background="{StaticResource LocalSoftBrush}"
+                            BorderBrush="{StaticResource LocalBorderSubtleBrush}"
+                            BorderThickness="0,0,0,1"
+                            CornerRadius="11,11,0,0"
+                            Padding="14,11">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <TextBlock x:Name="SessionTitleTextBlock"
+                                           Text="请选择左侧会话"
+                                           FontSize="14"
+                                           FontWeight="SemiBold"
+                                           Foreground="#1A2332"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" />
+
+                                <TextBlock x:Name="SessionIdTextBlock"
+                                           Grid.Column="1"
+                                           Margin="8,0,0,0"
+                                           FontSize="11.5"
+                                           FontFamily="Consolas"
+                                           Foreground="#3166C4"
+                                           Cursor="Hand"
+                                           TextDecorations="Underline"
+                                           TextTrimming="CharacterEllipsis"
+                                           RenderTransformOrigin="0,0.5"
+                                           VerticalAlignment="Center"
+                                           Visibility="Collapsed"
+                                           MouseLeftButtonUp="SessionIdTextBlock_MouseLeftButtonUp">
+                                    <TextBlock.RenderTransform>
+                                        <TranslateTransform X="-10" />
+                                    </TextBlock.RenderTransform>
+                                </TextBlock>
+                            </Grid>
+
+                            <TextBlock x:Name="SessionProjectPathTextBlock"
+                                       Grid.Row="1"
+                                       Margin="0,5,0,0"
+                                       FontSize="11.5"
+                                       FontFamily="Consolas"
+                                       Foreground="#5A677A"
+                                       Cursor="Hand"
+                                       TextDecorations="Underline"
+                                       TextTrimming="CharacterEllipsis"
+                                       Visibility="Collapsed"
+                                       MouseLeftButtonUp="SessionProjectPathTextBlock_MouseLeftButtonUp" />
+
+                            <StackPanel x:Name="SessionActionPanel"
+                                        Grid.RowSpan="2"
+                                        Grid.Column="1"
+                                        Margin="10,0,0,0"
+                                        VerticalAlignment="Center"
+                                        Orientation="Horizontal"
+                                        Visibility="Collapsed">
+                                <Button x:Name="ResumeSessionButton"
+                                        Style="{StaticResource SessionPrimaryActionButtonStyle}"
+                                        Margin="0,0,6,0"
+                                        Click="ResumeSessionButton_Click">恢复</Button>
+                                <Button x:Name="CleanSessionButton"
+                                        Style="{StaticResource SessionActionButtonStyle}"
+                                        Margin="0,0,6,0"
+                                        Visibility="Collapsed"
+                                        Click="CleanSessionButton_Click">清洗</Button>
+                                <Button x:Name="DeleteSessionButton"
+                                        Style="{StaticResource SessionDangerActionButtonStyle}"
+                                        Click="DeleteSessionButton_Click">删除</Button>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <ItemsControl x:Name="MessagesListControl"
+                                  Grid.Row="1"
+                                  Margin="14,12,0,0"
+                                  PreviewMouseWheel="MessagesScrollViewer_PreviewMouseWheel"
+                                  VirtualizingPanel.IsVirtualizing="True"
+                                  VirtualizingPanel.VirtualizationMode="Recycling"
+                                  VirtualizingPanel.ScrollUnit="Pixel"
+                                  ScrollViewer.CanContentScroll="True">
+                        <ItemsControl.Template>
+                            <ControlTemplate TargetType="ItemsControl">
+                                <ScrollViewer x:Name="MessagesScrollViewer"
+                                              Padding="0,0,14,14"
+                                              CanContentScroll="True"
+                                              VerticalScrollBarVisibility="Auto"
+                                              HorizontalScrollBarVisibility="Disabled">
+                                    <ItemsPresenter />
+                                </ScrollViewer>
+                            </ControlTemplate>
+                        </ItemsControl.Template>
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <VirtualizingStackPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <ContentControl HorizontalContentAlignment="Stretch"
+                                                Focusable="False">
+                                    <ContentControl.Content>
+                                        <MultiBinding Converter="{StaticResource SessionMessageContentConverter}">
+                                            <Binding />
+                                            <Binding RelativeSource="{RelativeSource AncestorType=views:SessionView}" />
+                                        </MultiBinding>
+                                    </ContentControl.Content>
+                                </ContentControl>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

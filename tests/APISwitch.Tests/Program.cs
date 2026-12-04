@@ -262,7 +262,7 @@ internal static class Program
         {
             List<SessionMessage> messages =
             [
-                new() { Role = "assistant", Content = "# Memory check\n\n**Markdown**\n\n" + new string('a', 200) },
+                new() { Role = "assistant", Content = "# Memory check\n\n**Markdown** `inline_code`\n\n> quote line\n\n```json\n{\"a\": 1}\n```\n\n- item 1\n  ```csharp\n  var x = 1;\n  ```\n\n| K | V |\n| - | - |\n| a | b |\n\n" + new string('a', 200) },
                 new() { Role = "user", Content = "image", ImageDataUrls = [PixelImage] },
                 new() { Role = "tool", Content = new string('b', 50_000) },
                 new() { Role = "assistant", Content = new string('c', 50_000), Plan = [new("Check memory", "in_progress")] }

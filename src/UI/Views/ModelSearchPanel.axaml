@@ -1,0 +1,123 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:models="clr-namespace:APISwitch.Models;assembly=Core"
+             x:Class="APISwitch.UI.Views.ModelSearchPanel"
+             Background="{StaticResource WinCanvasBrush}">
+  <Grid RowDefinitions="Auto,Auto,*,Auto">
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBox x:Name="ModelIdTextBox"
+               Classes="air-input"
+               Padding="6,0,10,0"
+               Watermark="输入模型 ID 关键字..."
+               KeyDown="ModelIdTextBox_KeyDown"
+               AutomationProperties.Name="模型 ID">
+        <TextBox.InnerLeftContent>
+          <Path Data="M11,11 L15.5,15.5 M12,7 A5,5 0 1 1 2,7 A5,5 0 1 1 12,7 Z"
+                Stroke="{StaticResource TextMutedBrush}"
+                StrokeThickness="1.5"
+                StrokeLineCap="Round"
+                Width="14"
+                Height="14"
+                Stretch="Uniform"
+                Margin="10,0,0,0"
+                VerticalAlignment="Center" />
+        </TextBox.InnerLeftContent>
+      </TextBox>
+      <Button x:Name="SearchButton"
+              Grid.Column="1"
+              Classes="air-btn air-primary"
+              Height="34"
+              MinWidth="76"
+              Margin="8,0,0,0"
+              Click="SearchButton_Click"
+              Content="查询" />
+    </Grid>
+
+    <TextBlock x:Name="ProgressTextBlock"
+               Grid.Row="1"
+               Margin="2,10,0,10"
+               FontSize="12"
+               Foreground="{StaticResource TextMutedBrush}"
+               TextWrapping="Wrap" />
+
+    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <ItemsControl x:Name="ResultsItemsControl" Margin="0,0,4,0">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate DataType="models:ModelSearchResult">
+            <Border Margin="0,0,0,8"
+                    Padding="14,12"
+                    Background="{StaticResource WinSurfaceBrush}"
+                    BorderBrush="{StaticResource BorderDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="10">
+              <StackPanel Spacing="4">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="{Binding Provider.Name}"
+                             FontWeight="SemiBold"
+                             FontSize="14.5"
+                             Foreground="{StaticResource TextPrimaryBrush}"
+                             TextWrapping="Wrap" />
+                  <Border Grid.Column="1"
+                          Margin="10,0,0,0"
+                          Padding="8,2"
+                          Background="{StaticResource WinSoftBrush}"
+                          BorderBrush="{StaticResource BorderDefaultBrush}"
+                          BorderThickness="1"
+                          CornerRadius="5"
+                          VerticalAlignment="Center">
+                    <TextBlock Text="{Binding ToolName}"
+                               FontSize="11"
+                               Foreground="{StaticResource TextSecondaryBrush}" />
+                  </Border>
+                </Grid>
+                <SelectableTextBlock Text="{Binding Provider.BaseUrl}"
+                                     FontFamily="Consolas, Menlo, monospace"
+                                     FontSize="11.5"
+                                     Foreground="{StaticResource TextMutedBrush}"
+                                     TextWrapping="Wrap" />
+                <Border Margin="0,4,0,0"
+                        Padding="8,5"
+                        Background="{StaticResource AccentSoftBrush}"
+                        CornerRadius="6">
+                  <SelectableTextBlock Text="{Binding MatchingModelsText}"
+                                       FontFamily="Consolas, Menlo, monospace"
+                                       FontSize="12"
+                                       Foreground="{StaticResource AccentTextBrush}"
+                                       TextWrapping="Wrap" />
+                </Border>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+
+    <Border x:Name="ErrorsContainer"
+            Grid.Row="3"
+            Margin="0,8,0,0"
+            Background="{StaticResource DangerSoftBrush}"
+            BorderBrush="{StaticResource DangerBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="8"
+            Padding="10,6"
+            IsVisible="False">
+      <Expander x:Name="ErrorsExpander"
+                Header="查询失败"
+                Foreground="{StaticResource DangerBrush}"
+                HorizontalAlignment="Stretch">
+        <TextBox x:Name="ErrorsTextBox"
+                 Margin="0,6,0,2"
+                 IsReadOnly="True"
+                 AcceptsReturn="True"
+                 BorderThickness="0"
+                 Background="Transparent"
+                 FontFamily="Consolas, Menlo, monospace"
+                 FontSize="11.5"
+                 TextWrapping="Wrap"
+                 MaxHeight="120"
+                 Foreground="{StaticResource DangerBrush}"
+                 ScrollViewer.VerticalScrollBarVisibility="Auto" />
+      </Expander>
+    </Border>
+  </Grid>
+</UserControl>

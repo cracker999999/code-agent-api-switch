@@ -2,28 +2,182 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="APISwitch.UI.App"
              Name="APISwitch"
-             RequestedThemeVariant="Default">
+             RequestedThemeVariant="Light">
   <Application.Resources>
-    <x:Double x:Key="ControlContentThemeFontSize">12</x:Double>
+    <x:Double x:Key="ControlContentThemeFontSize">12.5</x:Double>
+
+    <!-- 晴空冰川（Air Sky）零开销设计令牌 -->
+    <SolidColorBrush x:Key="WinCanvasBrush" Color="#F5F7FB" />
+    <SolidColorBrush x:Key="WinSurfaceBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="WinSoftBrush" Color="#F7F9FC" />
+    <SolidColorBrush x:Key="WinHoverBrush" Color="#EFF4FA" />
+    <SolidColorBrush x:Key="WinTrackBrush" Color="#ECF1F7" />
+
+    <LinearGradientBrush x:Key="HeroGradBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+      <GradientStop Color="#E8F1FE" Offset="0" />
+      <GradientStop Color="#D2E5FD" Offset="0.52" />
+      <GradientStop Color="#B7D4FC" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="HeroSoftBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+      <GradientStop Color="#F2F7FF" Offset="0" />
+      <GradientStop Color="#E4EFFD" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="HeroBorderBrush" Color="#C3DBFA" />
+    <SolidColorBrush x:Key="HeroTitleBrush" Color="#15253E" />
+    <SolidColorBrush x:Key="HeroSubBrush" Color="#476287" />
+    <SolidColorBrush x:Key="HeroChipBrush" Color="#CCFFFFFF" />
+    <SolidColorBrush x:Key="HeroChipBorderBrush" Color="#E6FFFFFF" />
+
+    <SolidColorBrush x:Key="AccentBrush" Color="#457FE4" />
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="#356FD4" />
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#ECF4FE" />
+    <SolidColorBrush x:Key="AccentSoftHoverBrush" Color="#DDEBFD" />
+    <SolidColorBrush x:Key="AccentBorderBrush" Color="#C5DCFB" />
+    <SolidColorBrush x:Key="AccentTextBrush" Color="#3166C4" />
+
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#1A2332" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#5A677A" />
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#8A97AA" />
+    <SolidColorBrush x:Key="TextPlaceholderBrush" Color="#A6B2C2" />
+
+    <SolidColorBrush x:Key="BorderDefaultBrush" Color="#E6EDF5" />
+    <SolidColorBrush x:Key="BorderStrongBrush" Color="#D1DDEB" />
+    <SolidColorBrush x:Key="BorderSubtleBrush" Color="#EFF4F9" />
+
+    <SolidColorBrush x:Key="OkBrush" Color="#159A6E" />
+    <SolidColorBrush x:Key="OkSoftBrush" Color="#E9F8F2" />
+    <SolidColorBrush x:Key="DangerBrush" Color="#D94854" />
+    <SolidColorBrush x:Key="DangerSoftBrush" Color="#FEF2F3" />
+    <SolidColorBrush x:Key="DangerBorderBrush" Color="#F9CFD3" />
+    <SolidColorBrush x:Key="DrawerMaskBrush" Color="#29142232" />
   </Application.Resources>
+
   <Application.Styles>
     <FluentTheme />
+
+    <!-- 方形圆角按钮体系 -->
+    <Style Selector="Button.air-btn">
+      <Setter Property="Height" Value="32" />
+      <Setter Property="Padding" Value="12,0" />
+      <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="CornerRadius" Value="7" />
+      <Setter Property="Background" Value="{StaticResource WinSurfaceBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource BorderDefaultBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.air-btn:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource WinSoftBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource BorderStrongBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+    </Style>
+
+    <Style Selector="Button.air-sm">
+      <Setter Property="Height" Value="28" />
+      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="CornerRadius" Value="6" />
+    </Style>
+
+    <Style Selector="Button.air-primary">
+      <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.air-primary:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource AccentHoverBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource AccentHoverBrush}" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+
+    <Style Selector="Button.air-soft">
+      <Setter Property="Background" Value="{StaticResource AccentSoftBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource AccentBorderBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource AccentTextBrush}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.air-soft:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource AccentSoftHoverBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource AccentTextBrush}" />
+    </Style>
+
+    <Style Selector="Button.air-glass">
+      <Setter Property="Background" Value="{StaticResource HeroChipBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource HeroChipBorderBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource HeroTitleBrush}" />
+    </Style>
+    <Style Selector="Button.air-glass:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="White" />
+      <Setter Property="BorderBrush" Value="White" />
+      <Setter Property="Foreground" Value="{StaticResource HeroTitleBrush}" />
+    </Style>
+
+    <Style Selector="Button.air-ghost">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+    </Style>
+    <Style Selector="Button.air-ghost:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource WinHoverBrush}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+    </Style>
+
+    <Style Selector="Button.air-danger">
+      <Setter Property="Background" Value="{StaticResource WinSurfaceBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource DangerBorderBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+    </Style>
+    <Style Selector="Button.air-danger:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource DangerSoftBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource DangerBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+    </Style>
+
+    <!-- 方形圆角输入框 -->
+    <Style Selector="TextBox.air-input">
+      <Setter Property="Height" Value="34" />
+      <Setter Property="MinHeight" Value="34" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Background" Value="{StaticResource WinSurfaceBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource BorderDefaultBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBox.air-input:pointerover /template/ Border#PART_BorderElement">
+      <Setter Property="BorderBrush" Value="{StaticResource BorderStrongBrush}" />
+      <Setter Property="Background" Value="{StaticResource WinSurfaceBrush}" />
+    </Style>
+    <Style Selector="TextBox.air-input:focus /template/ Border#PART_BorderElement">
+      <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Background" Value="{StaticResource WinSurfaceBrush}" />
+    </Style>
 
     <Style Selector="ScrollViewer">
       <Setter Property="AllowAutoHide" Value="False" />
     </Style>
 
     <Style Selector="ScrollBar:vertical">
-      <Setter Property="Width" Value="12" />
-      <Setter Property="MinWidth" Value="12" />
-      <Setter Property="MaxWidth" Value="12" />
+      <Setter Property="Width" Value="10" />
+      <Setter Property="MinWidth" Value="10" />
+      <Setter Property="MaxWidth" Value="10" />
       <Setter Property="Background" Value="Transparent" />
     </Style>
 
     <Style Selector="ScrollBar:horizontal">
-      <Setter Property="Height" Value="12" />
-      <Setter Property="MinHeight" Value="12" />
-      <Setter Property="MaxHeight" Value="12" />
+      <Setter Property="Height" Value="10" />
+      <Setter Property="MinHeight" Value="10" />
+      <Setter Property="MaxHeight" Value="10" />
       <Setter Property="Background" Value="Transparent" />
     </Style>
 
@@ -54,19 +208,19 @@
     </Style>
     <Style Selector="ScrollBar:vertical /template/ Thumb /template/ Border">
       <Setter Property="Margin" Value="2,0" />
-      <Setter Property="CornerRadius" Value="4" />
-      <Setter Property="Background" Value="#B0B8C4" />
+      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="Background" Value="#CDD7E4" />
     </Style>
     <Style Selector="ScrollBar:horizontal /template/ Thumb /template/ Border">
       <Setter Property="Margin" Value="0,2" />
-      <Setter Property="CornerRadius" Value="4" />
-      <Setter Property="Background" Value="#B0B8C4" />
+      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="Background" Value="#CDD7E4" />
     </Style>
     <Style Selector="ScrollBar:vertical /template/ Thumb:pointerover /template/ Border">
-      <Setter Property="Background" Value="#8A94A6" />
+      <Setter Property="Background" Value="#AFBFD3" />
     </Style>
     <Style Selector="ScrollBar:horizontal /template/ Thumb:pointerover /template/ Border">
-      <Setter Property="Background" Value="#8A94A6" />
+      <Setter Property="Background" Value="#AFBFD3" />
     </Style>
   </Application.Styles>
 </Application>

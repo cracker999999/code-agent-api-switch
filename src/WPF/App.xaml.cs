@@ -173,7 +173,7 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        //ShowMainWindow();
+        ShowMainWindow();
         _mainWindow.OpenSessionManagerWindow();
     }
 
