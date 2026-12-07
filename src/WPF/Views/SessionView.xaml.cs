@@ -856,6 +856,16 @@ public partial class SessionView : System.Windows.Controls.UserControl
                 return;
             }
 
+            var content = new StackPanel();
+            foreach (var imageDataUrl in view.ImageDataUrls)
+            {
+                if (CreateImageElementFromDataUrl(imageDataUrl) is { } image)
+                {
+                    content.Children.Add(image);
+                }
+            }
+
+            content.Children.Add(CreateSelectableTextElement(view.Content, 12, CreateBrush("#325484"), textWrapping: TextWrapping.Wrap));
             expander.Content = new Border
             {
                 Background = CreateBrush("#F2F6FC"),
@@ -864,11 +874,7 @@ public partial class SessionView : System.Windows.Controls.UserControl
                 CornerRadius = new CornerRadius(8),
                 Padding = new Thickness(10, 8, 10, 8),
                 Margin = new Thickness(0, 4, 0, 0),
-                Child = CreateSelectableTextElement(
-                    view.Content,
-                    12,
-                    CreateBrush("#325484"),
-                    textWrapping: TextWrapping.Wrap)
+                Child = content
             };
         }
 

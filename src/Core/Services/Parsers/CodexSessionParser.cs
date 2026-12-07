@@ -124,7 +124,7 @@ public class CodexSessionParser : BaseSessionParser, ISessionParser
             // 检查是否有消息
             else if (!hasMessage && string.Equals(eventType, "response_item", StringComparison.OrdinalIgnoreCase) &&
                      TryGetObject(root, "payload", out var responsePayload) &&
-                     TryExtractMessage(responsePayload, out _, out _))
+                     TryExtractMessage(responsePayload, out _))
             {
                 hasMessage = true;
             }
@@ -252,7 +252,7 @@ public class CodexSessionParser : BaseSessionParser, ISessionParser
                     continue;
                 }
 
-                if (!TryExtractMessage(payload, out var role, out var content, out var imageDataUrls))
+                if (!TryExtractMessage(payload, out var message))
                 {
                     continue;
                 }
@@ -260,15 +260,15 @@ public class CodexSessionParser : BaseSessionParser, ISessionParser
                 // 环境元数据也使用 user 角色；仅过滤独立环境块，首个结束标签后有正文时仍须显示。
                 // 中断提示同样只过滤独立完整块，保留附带正文或图片的正常消息。
                 // 新旧会话分别使用 developer 或 user 角色写入中断提示，两种都需过滤。
-                var trimmedContent = content.AsSpan().Trim();
-                if (imageDataUrls.Count == 0 &&
-                    ((string.Equals(role, "user", StringComparison.OrdinalIgnoreCase) &&
+                var trimmedContent = message.Content.AsSpan().Trim();
+                if (message.ImageDataUrls.Count == 0 &&
+                    ((string.Equals(message.Role, "user", StringComparison.OrdinalIgnoreCase) &&
                       trimmedContent.StartsWith("<environment_context>", StringComparison.Ordinal) &&
                       trimmedContent.EndsWith("</environment_context>", StringComparison.Ordinal) &&
                       trimmedContent.IndexOf("</environment_context>", StringComparison.Ordinal) ==
                           trimmedContent.Length - "</environment_context>".Length) ||
-                     ((string.Equals(role, "developer", StringComparison.OrdinalIgnoreCase) ||
-                       string.Equals(role, "user", StringComparison.OrdinalIgnoreCase)) &&
+                     ((string.Equals(message.Role, "developer", StringComparison.OrdinalIgnoreCase) ||
+                       string.Equals(message.Role, "user", StringComparison.OrdinalIgnoreCase)) &&
                       trimmedContent.StartsWith("<turn_aborted>", StringComparison.Ordinal) &&
                       trimmedContent.EndsWith("</turn_aborted>", StringComparison.Ordinal) &&
                       trimmedContent.IndexOf("</turn_aborted>", StringComparison.Ordinal) ==
@@ -277,13 +277,8 @@ public class CodexSessionParser : BaseSessionParser, ISessionParser
                     continue;
                 }
 
-                messages.Add(new SessionMessage
-                {
-                    Role = role,
-                    Content = content,
-                    ImageDataUrls = imageDataUrls,
-                    Timestamp = ResolveMessageTimestamp(root, payload, filePath)
-                });
+                message.Timestamp = ResolveMessageTimestamp(root, payload, filePath);
+                messages.Add(message);
             }
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
@@ -314,60 +309,50 @@ public class CodexSessionParser : BaseSessionParser, ISessionParser
     }
 
     /// <summary>
-    /// 提取 Codex 消息 (简化版本,不含图片)
+    /// 提取 Codex 消息 (含图片和工具字段)
     /// </summary>
-    private static bool TryExtractMessage(JsonElement payload, out string role, out string content)
+    private static bool TryExtractMessage(JsonElement payload, out SessionMessage message)
     {
-        return TryExtractMessage(payload, out role, out content, out _);
-    }
-
-    /// <summary>
-    /// 提取 Codex 消息 (完整版本,含图片)
-    /// </summary>
-    private static bool TryExtractMessage(
-        JsonElement payload,
-        out string role,
-        out string content,
-        out List<string> imageDataUrls)
-    {
-        role = string.Empty;
-        content = string.Empty;
-        imageDataUrls = new List<string>();
+        message = new SessionMessage();
 
         if (!JsonFieldExtractor.TryGetString(payload, "type", out var payloadType))
         {
             return false;
         }
 
+        message.ToolCallId = JsonFieldExtractor.TryGetString(payload, "call_id", out var callId) ? callId : null;
+        message.IsToolError = JsonFieldExtractor.TryGetProperty(payload, "is_error", out var isError) && isError.ValueKind == JsonValueKind.True;
+
         // message 类型
         if (string.Equals(payloadType, "message", StringComparison.OrdinalIgnoreCase))
         {
-            role = JsonFieldExtractor.TryGetString(payload, "role", out var parsedRole) ? parsedRole : "assistant";
-            if (TryExtractMessageContent(payload, out content, out imageDataUrls))
-            {
-                return !string.IsNullOrWhiteSpace(content) || imageDataUrls.Count > 0;
-            }
-
-            imageDataUrls = ExtractInputImageDataUrls(payload);
-            content = JsonFieldExtractor.ExtractText(payload, "content");
+            message.Role = JsonFieldExtractor.TryGetString(payload, "role", out var parsedRole) ? parsedRole : "assistant";
+            TryExtractMessageContent(payload, out var content, out var imageDataUrls);
+            message.Content = content;
+            message.ImageDataUrls = imageDataUrls;
             return !string.IsNullOrWhiteSpace(content) || imageDataUrls.Count > 0;
         }
 
-        // function_call 类型
-        if (string.Equals(payloadType, "function_call", StringComparison.OrdinalIgnoreCase))
+        // function_call 类型；custom_tool_call 的参数在 input 中，二者都按 call_id 配对。
+        if (string.Equals(payloadType, "function_call", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(payloadType, "custom_tool_call", StringComparison.OrdinalIgnoreCase))
         {
-            var toolName = JsonFieldExtractor.TryGetString(payload, "name", out var parsedToolName) ? parsedToolName : "unknown";
-            role = "assistant";
-            content = $"[Tool: {toolName}]";
+            message.Role = "assistant";
+            message.ToolName = JsonFieldExtractor.TryGetString(payload, "name", out var toolName) ? toolName : "unknown";
+            var inputProperty = string.Equals(payloadType, "function_call", StringComparison.OrdinalIgnoreCase) ? "arguments" : "input";
+            message.Content = JsonFieldExtractor.TryGetProperty(payload, inputProperty, out var input) ? input.ToString() : string.Empty;
             return true;
         }
 
-        // function_call_output 类型
-        if (string.Equals(payloadType, "function_call_output", StringComparison.OrdinalIgnoreCase))
+        // function_call_output 类型；保留自定义工具结果、空结果和图片，避免配对后丢失记录。
+        if (string.Equals(payloadType, "function_call_output", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(payloadType, "custom_tool_call_output", StringComparison.OrdinalIgnoreCase))
         {
-            role = "tool";
-            content = JsonFieldExtractor.ExtractText(payload, "output");
-            return !string.IsNullOrWhiteSpace(content);
+            message.Role = "tool";
+            TryExtractMessageContent(payload, out var content, out var imageDataUrls, "output");
+            message.Content = content;
+            message.ImageDataUrls = imageDataUrls;
+            return true;
         }
 
         return false;
@@ -376,12 +361,12 @@ public class CodexSessionParser : BaseSessionParser, ISessionParser
     /// <summary>
     /// 提取消息内容 - 处理 content 字段可能是字符串或数组的情况
     /// </summary>
-    private static bool TryExtractMessageContent(JsonElement payload, out string content, out List<string> imageDataUrls)
+    private static bool TryExtractMessageContent(JsonElement payload, out string content, out List<string> imageDataUrls, string propertyName = "content")
     {
         content = string.Empty;
         imageDataUrls = new List<string>();
 
-        if (!JsonFieldExtractor.TryGetProperty(payload, "content", out var contentElement))
+        if (!JsonFieldExtractor.TryGetProperty(payload, propertyName, out var contentElement))
         {
             return false;
         }
@@ -389,8 +374,7 @@ public class CodexSessionParser : BaseSessionParser, ISessionParser
         // content 是字符串
         if (contentElement.ValueKind != JsonValueKind.Array)
         {
-            content = JsonFieldExtractor.ExtractText(payload, "content");
-            imageDataUrls = ExtractInputImageDataUrls(payload);
+            content = JsonFieldExtractor.ExtractText(payload, propertyName);
             return true;
         }
 
@@ -483,33 +467,6 @@ public class CodexSessionParser : BaseSessionParser, ISessionParser
                JsonFieldExtractor.TryGetString(item, "type", out var itemType) &&
                string.Equals(itemType, "input_image", StringComparison.OrdinalIgnoreCase) &&
                JsonFieldExtractor.TryGetString(item, "image_url", out imageUrl);
-    }
-
-    /// <summary>
-    /// 从 payload 中提取所有图片 URL
-    /// </summary>
-    private static List<string> ExtractInputImageDataUrls(JsonElement payload)
-    {
-        var urls = new List<string>();
-        if (!JsonFieldExtractor.TryGetProperty(payload, "content", out var contentElement))
-        {
-            return urls;
-        }
-
-        if (contentElement.ValueKind != JsonValueKind.Array)
-        {
-            return urls;
-        }
-
-        foreach (var item in contentElement.EnumerateArray())
-        {
-            if (TryExtractInputImageDataUrl(item, out var imageUrl))
-            {
-                urls.Add(imageUrl);
-            }
-        }
-
-        return urls;
     }
 
     private string TryFindThreadNameFromIndex(string? sessionId)

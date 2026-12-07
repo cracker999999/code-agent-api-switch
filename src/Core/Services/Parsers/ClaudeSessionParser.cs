@@ -132,12 +132,7 @@ public class ClaudeSessionParser : BaseSessionParser, ISessionParser
                 using var document = JsonDocument.Parse(line);
                 var root = document.RootElement;
 
-                if (!TryExtractMessage(root, out var message))
-                {
-                    continue;
-                }
-
-                messages.Add(message);
+                messages.AddRange(ExtractMessages(root));
             }
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
@@ -148,31 +143,94 @@ public class ClaudeSessionParser : BaseSessionParser, ISessionParser
         return messages;
     }
 
+    private static IEnumerable<SessionMessage> ExtractMessages(JsonElement root)
+    {
+        var messageRoot = SelectMessageRoot(root);
+        if (!JsonFieldExtractor.TryGetProperty(messageRoot, "content", out var content) ||
+            content.ValueKind != JsonValueKind.Array ||
+            !content.EnumerateArray().Any(item => JsonFieldExtractor.TryGetString(item, "type", out var type) &&
+                (string.Equals(type, "tool_use", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(type, "tool_result", StringComparison.OrdinalIgnoreCase))))
+        {
+            if (TryExtractMessage(root, out var message))
+            {
+                yield return message;
+            }
+
+            yield break;
+        }
+
+        if (!TryExtractMessageHeader(root, out _, out var role, out var timestamp))
+        {
+            yield break;
+        }
+
+        var textItems = new List<JsonElement>();
+        foreach (var item in content.EnumerateArray())
+        {
+            JsonFieldExtractor.TryGetString(item, "type", out var type);
+            var isCall = string.Equals(type, "tool_use", StringComparison.OrdinalIgnoreCase);
+            if (!isCall && !string.Equals(type, "tool_result", StringComparison.OrdinalIgnoreCase))
+            {
+                textItems.Add(item);
+                continue;
+            }
+
+            // 同一条消息可以混合文字、图片和多个工具块；只拆工具，前后的普通内容保持原顺序。
+            if (FlushText() is { } textMessage)
+            {
+                yield return textMessage;
+            }
+
+            var toolMessage = new SessionMessage
+            {
+                Role = isCall ? "assistant" : "tool",
+                Timestamp = timestamp,
+                ToolCallId = JsonFieldExtractor.TryGetString(item, isCall ? "id" : "tool_use_id", out var id) ? id : null
+            };
+            if (isCall)
+            {
+                toolMessage.ToolName = JsonFieldExtractor.TryGetString(item, "name", out var name) ? name : "unknown";
+                toolMessage.Content = JsonFieldExtractor.TryGetProperty(item, "input", out var input) ? input.ToString() : string.Empty;
+            }
+            else
+            {
+                // 空结果也必须留下，否则会把已完成但没有输出的调用误判为缺少结果。
+                TryExtractContent(item, out var resultText, out var images, out _);
+                toolMessage.Content = resultText;
+                toolMessage.ImageDataUrls = images;
+                toolMessage.IsToolError = JsonFieldExtractor.TryGetProperty(item, "is_error", out var isError) && isError.ValueKind == JsonValueKind.True;
+            }
+
+            yield return toolMessage;
+        }
+
+        if (FlushText() is { } trailingText)
+        {
+            yield return trailingText;
+        }
+
+        SessionMessage? FlushText()
+        {
+            var hasContent = TryExtractContentItems(textItems, out var text, out var images, out _);
+            textItems.Clear();
+            return hasContent ? new SessionMessage
+            {
+                Role = NormalizeRole(role), Content = text, ImageDataUrls = images, Timestamp = timestamp
+            } : null;
+        }
+    }
+
     /// <summary>
     /// 提取 Claude 消息
     /// </summary>
     private static bool TryExtractMessage(JsonElement root, out SessionMessage message)
     {
         message = new SessionMessage();
-
-        // 跳过元数据行
-        if (JsonFieldExtractor.FindBoolean(root, "isMeta") == true)
+        if (!TryExtractMessageHeader(root, out var messageRoot, out var role, out var timestamp))
         {
             return false;
         }
-
-        // 选择消息根节点 (可能在 root 或 root.message 下)
-        var messageRoot = SelectMessageRoot(root);
-        var role = JsonFieldExtractor.FindString(messageRoot, "role")
-            ?? JsonFieldExtractor.FindString(root, "role");
-
-        if (string.IsNullOrWhiteSpace(role))
-        {
-            return false;
-        }
-
-        var timestamp = FindDateTimeMultiple(root, "timestamp", "created_at", "createdAt", "last_active_at", "lastActiveAt")
-            ?? DateTime.Now;
 
         if (!TryExtractContent(messageRoot, out var content, out var imageDataUrls, out var allToolResults))
         {
@@ -193,6 +251,31 @@ public class ClaudeSessionParser : BaseSessionParser, ISessionParser
             Timestamp = timestamp
         };
 
+        return true;
+    }
+
+    private static bool TryExtractMessageHeader(JsonElement root, out JsonElement messageRoot, out string role, out DateTime timestamp)
+    {
+        messageRoot = default;
+        role = string.Empty;
+        timestamp = default;
+
+        // 跳过元数据行
+        if (JsonFieldExtractor.FindBoolean(root, "isMeta") == true)
+        {
+            return false;
+        }
+
+        // 选择消息根节点 (可能在 root 或 root.message 下)
+        messageRoot = SelectMessageRoot(root);
+        role = JsonFieldExtractor.FindString(messageRoot, "role") ?? JsonFieldExtractor.FindString(root, "role") ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(role))
+        {
+            return false;
+        }
+
+        timestamp = FindDateTimeMultiple(root, "timestamp", "created_at", "createdAt", "last_active_at", "lastActiveAt")
+            ?? DateTime.Now;
         return true;
     }
 
@@ -247,12 +330,22 @@ public class ClaudeSessionParser : BaseSessionParser, ISessionParser
             return false;
         }
 
+        return TryExtractContentItems(contentElement.EnumerateArray(), out content, out imageDataUrls, out allToolResults);
+    }
+
+    private static bool TryExtractContentItems(
+        IEnumerable<JsonElement> items,
+        out string content,
+        out List<string> imageDataUrls,
+        out bool allToolResults)
+    {
+        imageDataUrls = new List<string>();
         var parts = new List<string>();
         var totalStructuredItems = 0;
         var toolResultItems = 0;
 
         // 遍历 content 数组
-        foreach (var item in contentElement.EnumerateArray())
+        foreach (var item in items)
         {
             if (item.ValueKind == JsonValueKind.Object)
             {

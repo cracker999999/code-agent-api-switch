@@ -34,7 +34,7 @@
                     CornerRadius="10"
                     Padding="12,10"
                     Margin="0,0,0,10"
-                    MaxWidth="520"
+                    MaxWidth="480"
                     HorizontalAlignment="Left"
                     ToolTip="{Binding TimestampText, Mode=OneTime}">
                 <StackPanel>
@@ -46,31 +46,54 @@
                             <Setter Property="BorderThickness" Value="0" />
                             <Setter Property="Padding" Value="0" />
                             <Setter Property="FontFamily" Value="Consolas" />
-                            <Setter Property="FontSize" Value="12.5" />
+                            <Setter Property="FontSize" Value="12" />
+                            <Setter Property="TextBlock.LineHeight" Value="18.6" />
+                            <Setter Property="TextBlock.LineStackingStrategy" Value="BlockLineHeight" />
                             <Setter Property="Foreground" Value="#1A2332" />
                             <Setter Property="TextWrapping" Value="Wrap" />
                         </Style>
                     </StackPanel.Resources>
-                    <TextBox Text="{Binding Title, Mode=OneTime}" FontWeight="SemiBold" />
-                    <Grid Visibility="{Binding HasExplanation, Mode=OneTime, Converter={StaticResource BooleanToVisibilityConverter}}"
-                          Margin="0,2,0,4">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="18" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="└" FontFamily="Consolas" FontSize="12.5" Foreground="#8A97AA" />
-                        <TextBox Grid.Column="1" Text="{Binding Content, Mode=OneTime}" FontStyle="Italic" Foreground="#5A677A" />
-                    </Grid>
-                    <ItemsControl ItemsSource="{Binding Steps, Mode=OneTime}" Margin="16,2,0,0">
+                    <TextBox Text="{Binding Title, Mode=OneTime}" FontWeight="Bold" />
+                    <ItemsControl ItemsSource="{Binding Steps, Mode=OneTime}" Margin="-2,6,-2,6">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Rows="1" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Grid Margin="0,1,0,1">
+                                <Border Height="3" CornerRadius="2" Margin="2,0"
+                                        AutomationProperties.Name="{Binding Status, Mode=OneTime}">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="#E6EDF5" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsCompleted, Mode=OneTime}" Value="True">
+                                                    <Setter Property="Background" Value="#159A6E" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsInProgress, Mode=OneTime}" Value="True">
+                                                    <Setter Property="Background" Value="#457FE4" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBox Text="{Binding Content, Mode=OneTime}" FontStyle="Italic" Foreground="#5A677A"
+                             Visibility="{Binding HasExplanation, Mode=OneTime, Converter={StaticResource BooleanToVisibilityConverter}}"
+                             Margin="0,0,0,4" />
+                    <ItemsControl ItemsSource="{Binding Steps, Mode=OneTime}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="18" />
+                                        <ColumnDefinition Width="14" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="{Binding Marker, Mode=OneTime}" FontFamily="Segoe UI Symbol" FontSize="12.5"
-                                               Foreground="#5A677A"
+                                    <TextBlock Text="{Binding Marker, Mode=OneTime}" FontFamily="Consolas" FontSize="12"
+                                               LineHeight="18.6" LineStackingStrategy="BlockLineHeight" Foreground="#1A2332"
                                                AutomationProperties.Name="{Binding Status, Mode=OneTime}" />
                                     <TextBox x:Name="StepText" Grid.Column="1" Text="{Binding Step, Mode=OneTime}" />
                                 </Grid>

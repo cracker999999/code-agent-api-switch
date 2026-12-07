@@ -1,19 +1,11 @@
 using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using APISwitch.Models;
 
 namespace APISwitch.Services.Parsers;
 
 internal static class CodexPlanParser
 {
-    // 字符串和注释必须整体跳过，避免把命令正文中的示例当成真实调用，或被正文中的括号截断。
-    private static readonly Regex ScriptTokens = new(
-        """
-        "(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\x60(?:\\.|[^\x60\\])*\x60|(?<comment>//[^\r\n]*|/\*[\s\S]*?\*/)|(?<identifier>[A-Za-z_$][\w$]*)|[^\s]
-        """,
-        RegexOptions.Compiled | RegexOptions.CultureInvariant);
-
     public static IEnumerable<SessionMessage> Extract(JsonElement payload)
     {
         if (!JsonFieldExtractor.TryGetString(payload, "type", out var type) ||
@@ -40,7 +32,7 @@ internal static class CodexPlanParser
             yield break;
         }
 
-        var tokens = ScriptTokens.Matches(script).Where(token => !token.Groups["comment"].Success).ToArray();
+        var tokens = CodexScriptTokenizer.Tokenize(script);
         for (var index = 0; index + 4 < tokens.Length; index++)
         {
             if (tokens[index].Value is not ("tools" or "functions") ||

@@ -1,4 +1,6 @@
+using System.Text.RegularExpressions;
 using APISwitch.Models;
+using APISwitch.Services.Parsers;
 using Markdig;
 using Markdig.Extensions.EmphasisExtras;
 using Markdig.Syntax;
@@ -21,10 +23,34 @@ public static class SessionMessageViewBuilder
         // Codex 与 Grok 的首条 developer 消息是系统指令,折叠显示;Claude 会话没有这个约定。
         var isCodexStyleSession = SessionService.IsCodex(providerId) || SessionService.IsGrok(providerId);
 
+        // 并行调用的结果可能乱序返回，只按唯一 ID 配对；重复或缺失 ID 的记录原样保留。
+        var calls = messages.Where(message => message.ToolName is not null && !string.IsNullOrWhiteSpace(message.ToolCallId))
+            .ToLookup(message => message.ToolCallId!, StringComparer.Ordinal);
+        var results = messages.Where(message => string.Equals(message.Role, "tool", StringComparison.OrdinalIgnoreCase) &&
+                                               !string.IsNullOrWhiteSpace(message.ToolCallId))
+            .ToLookup(message => message.ToolCallId!, StringComparer.Ordinal);
+        var pairs = calls.Where(call => call.Count() == 1 && results[call.Key].Count() == 1)
+            .ToDictionary(call => call.Single(), call => results[call.Key].Single());
+        var pairedResults = pairs.Values.ToHashSet();
+
         var views = new List<SessionMessageView>(messages.Count);
         for (var index = 0; index < messages.Count; index++)
         {
-            views.Add(BuildOne(messages[index], index, isCodexStyleSession));
+            var message = messages[index];
+            if (pairedResults.Contains(message))
+            {
+                continue;
+            }
+
+            if (message.ToolName is not null)
+            {
+                pairs.TryGetValue(message, out var result);
+                views.Add(NewToolGroup(message, result, SessionService.IsCodex(providerId)));
+            }
+            else
+            {
+                views.Add(BuildOne(message, index, isCodexStyleSession));
+            }
         }
 
         return views;
@@ -73,6 +99,79 @@ public static class SessionMessageViewBuilder
 
         var isUser = string.Equals(message.Role, "user", StringComparison.OrdinalIgnoreCase);
         return NewBubble(message, timestampText, isUser);
+    }
+
+    private static CollapsedMessageView NewToolGroup(SessionMessage call, SessionMessage? result, bool isCodex)
+    {
+        var resultText = result is null
+            ? "未找到对应结果"
+            : $"结果{(result.IsToolError ? "（错误）" : string.Empty)} {result.Timestamp?.ToString(TimestampFormat)}\n{result.Content}";
+        return new CollapsedMessageView
+        {
+            Title = GetToolTitle(call, isCodex),
+            Content = string.IsNullOrWhiteSpace(call.Content) ? resultText : $"调用\n{call.Content}\n\n{resultText}",
+            TimestampText = call.Timestamp?.ToString(TimestampFormat) ?? string.Empty,
+            ImageDataUrls = result?.ImageDataUrls ?? [],
+            // 图片结果继续直接可见，纯文本工具组沿用默认折叠和延迟创建控件。
+            IsExpanded = result?.ImageDataUrls.Count > 0
+        };
+    }
+
+    private static string GetToolTitle(SessionMessage call, bool isCodex)
+    {
+        var title = $"工具 · {call.ToolName}";
+        if (!isCodex || call.ToolName is not ("exec" or "functions.exec"))
+        {
+            return title;
+        }
+
+        // shortcut: 只摘要 tools/functions 的直接调用和字面量命令；需解析动态参数时再扩展语法识别。
+        // 跳过注释，把字符串作为整体读取，避免将命令或补丁里的示例误识别为工具调用。
+        var tokens = CodexScriptTokenizer.Tokenize(call.Content);
+        var summaries = new List<string>();
+        for (var index = 0; index + 3 < tokens.Length; index++)
+        {
+            if (tokens[index].Value is not ("tools" or "functions") ||
+                (index > 0 && tokens[index - 1].Value == ".") ||
+                tokens[index + 1].Value != "." || !tokens[index + 2].Groups["identifier"].Success ||
+                tokens[index + 3].Value != "(")
+            {
+                continue;
+            }
+
+            var summary = tokens[index + 2].Value;
+            if (summary == "exec_command" && index + 4 < tokens.Length && tokens[index + 4].Value == "{")
+            {
+                var depth = 1;
+                for (var argument = index + 5; argument + 3 < tokens.Length && depth > 0; argument++)
+                {
+                    var value = tokens[argument].Value;
+                    if (value is "{" or "[" or "(") depth++;
+                    if (value is "}" or "]" or ")") depth--;
+                    if (depth == 1 && value is ("cmd" or "\"cmd\"" or "'cmd'") &&
+                        tokens[argument - 1].Value is ("{" or ",") && tokens[argument + 1].Value == ":" &&
+                        tokens[argument + 2].Groups["literal"].Success &&
+                        tokens[argument + 3].Value is ("," or "}"))
+                    {
+                        summary += ": " + tokens[argument + 2].Value[1..^1];
+                        break;
+                    }
+                }
+            }
+
+            summaries.Add(summary);
+        }
+
+        var preview = summaries.Count > 0
+            ? string.Join("；", summaries)
+            : tokens.Length > 0 ? call.Content[tokens[0].Index..] : string.Empty;
+        preview = Regex.Replace(preview, @"\s+", " ").Trim();
+        if (preview.Length > 80)
+        {
+            preview = preview[..80] + "…";
+        }
+
+        return preview.Length > 0 ? $"工具 · {preview}" : "工具";
     }
 
     private static BubbleMessageView NewBubble(SessionMessage message, string timestampText, bool isUser) => new()

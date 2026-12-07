@@ -62,11 +62,15 @@ TBD - created by archiving change session-management. Update Purpose after archi
 
 #### Scenario: 解析 response_item function_call
 - **WHEN** 遇到 `type=response_item` 且 `payload.type=function_call` 的行
-- **THEN** 角色设为 assistant，内容设为 `[Tool: {name}]`
+- **THEN** 角色设为 assistant，保留 `call_id`、工具 `name` 和 `arguments`，用于将调用与结果配对显示
+
+#### Scenario: 解析 response_item custom_tool_call
+- **WHEN** 遇到 `type=response_item` 且 `payload.type=custom_tool_call` 的行
+- **THEN** 角色设为 assistant，保留 `call_id`、工具 `name` 和 `input`，支持 exec、apply_patch 等自定义工具
 
 #### Scenario: 解析 response_item function_call_output
-- **WHEN** 遇到 `type=response_item` 且 `payload.type=function_call_output` 的行
-- **THEN** 角色设为 tool，内容从 `payload.output` 获取
+- **WHEN** 遇到 `type=response_item` 且 `payload.type=function_call_output` 或 `custom_tool_call_output` 的行
+- **THEN** 角色设为 tool，保留 `call_id`、`is_error`、`output` 中的正文和图片，空结果也保留供配对
 
 #### Scenario: 解析 Codex 计划更新
 - **WHEN** response_item 直接调用 update_plan，或 exec 脚本中调用 tools.update_plan / functions.update_plan 并传入含 JSON 字符串的字面量对象
@@ -115,6 +119,11 @@ TBD - created by archiving change session-management. Update Purpose after archi
 #### Scenario: 角色重分类
 - **WHEN** 遇到 role=user 但内容项全为 `tool_result` 的消息
 - **THEN** 将该消息角色归类为 tool
+
+#### Scenario: 拆分 Claude 工具块
+- **WHEN** 加载会话详情时，content 数组含多个 `tool_use`、`tool_result`，或与普通文字、图片混排
+- **THEN** 每个工具块形成独立消息；调用保留 `id`、`name` 和 `input`，结果保留 `tool_use_id`、`is_error`、正文和图片，空结果也保留
+- **AND** 普通文字与图片保留原角色及相对顺序，各消息保留所在记录的时间
 
 #### Scenario: 跳过 isMeta 条目
 - **WHEN** 遇到 `isMeta=true` 的条目

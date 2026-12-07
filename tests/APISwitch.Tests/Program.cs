@@ -4,6 +4,7 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
+using System.Text.Json;
 using APISwitch.Models;
 using APISwitch.Services;
 using APISwitch.Services.Parsers;
@@ -74,6 +75,13 @@ internal static class Program
             CanceledReadsStopAndReleaseFile();
             ChunkedReadsPreserveLines();
             ParsersAndScansHonorCancellation();
+            PlanCardsPreserveStepStates();
+            ClaudeToolCallsStayPaired();
+            ClaudeHeadersApplyToScanAndDetails();
+            CodexToolCallsStayPaired();
+            CodexExecTitlesDescribeCalls();
+            CodexExecPlansIgnoreExamples();
+            UnmatchedToolCallsStayVisible();
             for (var iteration = 0; iteration < 3; iteration++)
             {
                 var references = OpenAndCloseSessionWindow();
@@ -97,7 +105,7 @@ internal static class Program
                     $"第 {iteration + 1} 次关闭后仍有对象被引用（窗口、消息控件、计划、旧集合、正文、终结后正文、占位集合、新集合）：{string.Join(", ", references.Select(reference => reference.IsAlive))}。");
             }
 
-            Console.WriteLine("PASS: 取消读取、释放文件、关闭清理及连续三次窗口/消息回收。");
+            Console.WriteLine("PASS: Claude/Codex 工具配对、计划状态、取消读取、释放文件、关闭清理及连续三次窗口/消息回收。");
             return 0;
         }
         catch (Exception ex)
@@ -248,6 +256,238 @@ internal static class Program
         }
     }
 
+    private static void PlanCardsPreserveStepStates()
+    {
+        var timestamp = new DateTime(2026, 12, 5, 14, 15, 0);
+        List<SessionMessage> messages =
+        [
+            new() { Content = "保留说明", Timestamp = timestamp, Plan = [new("完成", "completed"), new("进行中", "in_progress"), new("待开始", "pending")] },
+            new() { Plan = [] }
+        ];
+        var views = SessionMessageViewBuilder.Build("codex", messages).Cast<PlanMessageView>().ToArray();
+        var plan = views[0];
+        Assert(plan.Title == "Updated Plan" && plan.Content == "保留说明" && plan.HasExplanation &&
+               plan.TimestampText == "2026/12/5 14:15:00", "计划卡片应保留原标题、说明和时间。");
+        Assert(plan.Steps.Select(step => step.Marker).SequenceEqual(new[] { "✓", "▶", "○" }), "三种计划状态应使用各自的符号。");
+        Assert(plan.Steps.Select(step => step.IsCompleted).SequenceEqual(new[] { true, false, false }) &&
+               plan.Steps.Select(step => step.IsInProgress).SequenceEqual(new[] { false, true, false }), "进度条及文字强调应与步骤状态一致。");
+        Assert(views[1].Steps.Count == 0 && !views[1].HasExplanation && !views[1].HasTimestamp && plan.Steps.Count == 3,
+               "空计划应正常显示，后续计划不得覆盖之前的步骤。");
+    }
+
+    private static void ClaudeToolCallsStayPaired()
+    {
+        var timestamp = new DateTime(2026, 12, 5, 14, 15, 0, DateTimeKind.Utc).ToLocalTime();
+        var imageData = PixelImage[(PixelImage.IndexOf(',') + 1)..];
+        var messages = LoadTestMessages(new ClaudeSessionParser(), $$$"""
+            {"timestamp":"2026-12-05T14:15:00","message":{"role":"assistant","content":[{"type":"text","text":"开始"},{"type":"tool_use","id":"read-a","name":"Read","input":{"file_path":"a.txt"}},{"type":"text","text":"中间说明"},{"type":"tool_use","id":"read-b","name":"Read","input":{"file_path":"b.txt"}},{"type":"text","text":"调用完成"}]}}
+            {"timestamp":"2026-12-05T14:15:01","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"read-b","is_error":true,"content":[{"type":"text","text":"denied-b"}]},{"type":"text","text":"继续"},{"type":"image","source":{"type":"base64","media_type":"image/png","data":"{{{imageData}}}"}},{"type":"tool_result","tool_use_id":"read-a","content":[{"type":"text","text":"content-a"},{"type":"image","source":{"type":"base64","media_type":"image/png","data":"{{{imageData}}}"}}]}]}}
+            {"timestamp":"2026-12-05T14:15:02","message":{"role":"assistant","content":"完成"}}
+            {"timestamp":"2026-12-05T14:15:03","message":{"role":"assistant","content":[{"type":"tool_use","id":"empty","name":"NoOutput","input":{}}]}}
+            {"timestamp":"2026-12-05T14:15:04","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"empty","content":""}]}}
+            """);
+        var views = SessionMessageViewBuilder.Build("claude", messages);
+        Assert(messages.Count == 11 && views.Count == 8, "Claude 应拆开多个工具块，并把每个结果归入对应调用。");
+        var first = (CollapsedMessageView)views[1];
+        var second = (CollapsedMessageView)views[3];
+        Assert(first.Title == "工具 · Read" && second.Title == "工具 · Read" &&
+               first.Content.Contains("a.txt") && first.Content.Contains("content-a") && !first.Content.Contains("denied-b") &&
+               second.Content.Contains("b.txt") && second.Content.Contains("denied-b") && !second.Content.Contains("content-a"),
+               "同名工具的结果即使逆序返回，也应按 ID 配对并按调用顺序显示。");
+        Assert(first.TimestampText == timestamp.ToString("yyyy/M/d HH:mm:ss") &&
+               first.Content.Contains(timestamp.AddSeconds(1).ToString("yyyy/M/d HH:mm:ss")) &&
+               second.Content.Contains("结果（错误）"), "工具组应保留调用时间、结果时间及错误状态。");
+        Assert(first.ImageDataUrls.SequenceEqual(new[] { PixelImage }) && first.IsExpanded && !second.IsExpanded,
+               "图片结果应随工具组直接显示，纯文本结果默认折叠。");
+        Assert(views[0].Content == "开始" && views[2].Content == "中间说明" && views[4].Content == "调用完成" &&
+               views[5] is BubbleMessageView { IsUser: true } user && user.Content == "继续" &&
+               user.ImageDataUrls.SequenceEqual(new[] { PixelImage }) && views[6].Content == "完成",
+               "拆开工具后，混合消息中的普通文字、用户角色和图片应保持顺序。");
+        Assert(messages[^1].Role == "tool" && messages[^1].Content.Length == 0 &&
+               !views[^1].Content.Contains("未找到对应结果"), "Claude 的空结果也应完成配对。");
+    }
+
+    private static void ClaudeHeadersApplyToScanAndDetails()
+    {
+        var parser = new ClaudeSessionParser();
+        var timestamp = new DateTime(2026, 12, 5, 14, 15, 0, DateTimeKind.Utc).ToLocalTime();
+        var path = Path.Combine(Path.GetTempPath(), $"apiswitch-headers-{Guid.NewGuid():N}.jsonl");
+        try
+        {
+            object[] contents = ["正文", new[] { new { type = "tool_use", id = "read", name = "Read", input = new { path = "a.txt" } } }];
+            foreach (var content in contents)
+            {
+                (object Record, bool Keep)[] cases =
+                [
+                    (new { role = "ASSISTANT", created_at = "2026-12-05T14:15:00Z", content }, true),
+                    (new { role = "user", timestamp = "2026-12-05T14:15:00Z", message = new { role = "assistant", content } }, true),
+                    (new { role = "assistant", createdAt = "2026-12-05T14:15:00Z", message = new { content } }, true),
+                    (new { isMeta = true, message = new { role = "assistant", content } }, false),
+                    (new { content }, false)
+                ];
+                foreach (var (record, keep) in cases)
+                {
+                    File.WriteAllText(path, JsonSerializer.Serialize(record), new UTF8Encoding(false));
+                    var messages = parser.LoadMessages(path);
+                    Assert(messages.Count == (keep ? 1 : 0) && (parser.ParseSession(path) is not null) == keep,
+                           "普通消息和工具消息在扫描、详情中都应过滤元数据及无角色记录。");
+                    if (keep)
+                    {
+                        Assert(messages[0].Role == "assistant" && messages[0].Timestamp == timestamp,
+                               "消息头合并后应保留嵌套角色优先级、角色标准化和时间字段回退。");
+                    }
+                }
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    private static void CodexToolCallsStayPaired()
+    {
+        var timestamp = new DateTime(2026, 12, 5, 14, 15, 0, DateTimeKind.Utc).ToLocalTime();
+        var messages = LoadTestMessages(new CodexSessionParser(), $$$"""
+            {"type":"response_item","timestamp":"2026-12-05T14:15:00","payload":{"type":"message","role":"developer","content":"系统指令"}}
+            {"type":"response_item","timestamp":"2026-12-05T14:15:01","payload":{"type":"function_call","name":"read","call_id":"read-a","arguments":"{\"path\":\"a.txt\"}"}}
+            {"type":"response_item","timestamp":"2026-12-05T14:15:02","payload":{"type":"function_call","name":"read","call_id":"read-b","arguments":"{\"path\":\"b.txt\"}"}}
+            {"type":"response_item","timestamp":"2026-12-05T14:15:03","payload":{"type":"message","role":"assistant","content":"中间说明"}}
+            {"type":"response_item","timestamp":"2026-12-05T14:15:04","payload":{"type":"function_call_output","call_id":"read-b","output":"denied-b","is_error":true}}
+            {"type":"response_item","timestamp":"2026-12-05T14:15:05","payload":{"type":"function_call_output","call_id":"read-a","output":[{"type":"input_text","text":"content-a"},{"type":"input_image","image_url":"{{{PixelImage}}}"}]}}
+            {"type":"response_item","timestamp":"2026-12-05T14:15:06","payload":{"type":"custom_tool_call","name":"exec","call_id":"exec-a","input":"text(await tools.exec_command({cmd: 'pwd'}));"}}
+            {"type":"response_item","timestamp":"2026-12-05T14:15:07","payload":{"type":"custom_tool_call","name":"apply_patch","call_id":"patch-b","input":"*** Begin Patch\n*** End Patch"}}
+            {"type":"response_item","timestamp":"2026-12-05T14:15:08","payload":{"type":"custom_tool_call_output","call_id":"patch-b","output":""}}
+            {"type":"response_item","timestamp":"2026-12-05T14:15:09","payload":{"type":"custom_tool_call_output","call_id":"exec-a","output":"exec-result"}}
+            {"type":"response_item","timestamp":"2026-12-05T14:15:10","payload":{"type":"function_call","name":"update_plan","call_id":"plan-a","arguments":"{\"plan\":[{\"step\":\"检查\",\"status\":\"in_progress\"}]}"}}
+            {"type":"response_item","timestamp":"2026-12-05T14:15:11","payload":{"type":"message","role":"assistant","content":"完成"}}
+            """);
+        var views = SessionMessageViewBuilder.Build("codex", messages);
+        Assert(messages.Count == 12 && views.Count == 8, "Codex 的 function 和 custom 调用均应与结果成组。");
+        var first = (CollapsedMessageView)views[1];
+        var second = (CollapsedMessageView)views[2];
+        Assert(first.Title == "工具 · read" && first.Content.Contains("a.txt") && first.Content.Contains("content-a") &&
+               !first.Content.Contains("denied-b") && second.Content.Contains("b.txt") && second.Content.Contains("denied-b") &&
+               !second.Content.Contains("content-a") && second.Content.Contains("结果（错误）"),
+               "Codex 同名工具的结果不得串到其他调用。");
+        Assert(first.TimestampText == timestamp.AddSeconds(1).ToString("yyyy/M/d HH:mm:ss") &&
+               first.Content.Contains(timestamp.AddSeconds(5).ToString("yyyy/M/d HH:mm:ss")) &&
+               first.ImageDataUrls.SequenceEqual(new[] { PixelImage }) && first.IsExpanded,
+               "Codex 工具组应保留图片和调用、结果各自的时间。");
+        Assert(views[4] is CollapsedMessageView { Title: "工具 · exec_command: pwd", IsExpanded: false } exec &&
+               exec.Content.Contains("tools.exec_command") && exec.Content.Contains("exec-result") &&
+               views[5].Title == "工具 · apply_patch" && views[5].Content.Contains("*** Begin Patch") &&
+               !views[5].Content.Contains("未找到对应结果"), "自定义工具应保留输入，并正确匹配空结果。");
+        Assert(views[0] is CollapsedMessageView { Title: "developer" } && views[3].Content == "中间说明" &&
+               views[6] is PlanMessageView { Title: "Updated Plan" } plan && plan.Steps[0].IsInProgress &&
+               views[7].Content == "完成", "工具分组不得改变系统指令、普通消息和计划卡片。");
+    }
+
+    private static void CodexExecTitlesDescribeCalls()
+    {
+        (string Script, string Summary)[] cases =
+        [
+            ("text(await tools.exec_command({cmd: 'git status --short'}));", "exec_command: git status --short"),
+            ("await tools.exec_command({workdir: 'E:/repo', \"cmd\": \"rg --files\"});", "exec_command: rg --files"),
+            ("await Promise.all([tools.exec_command({cmd: 'pwd'}), tools.view_image({path: 'a.png'})]);", "exec_command: pwd；view_image"),
+            ("// tools.exec_command({cmd: '假的命令'})\ntext(await tools.apply_patch('tools.exec_command({cmd: fake})'));", "apply_patch"),
+            ("/* tools.apply_patch('fake') */\nawait functions.exec_command({cmd: `dotnet\n build`});", "exec_command: dotnet build"),
+            ("await tools.exec_command({cmd: command});", "exec_command"),
+            ("await tools.exec_command({cmd: 'git ' + action});", "exec_command"),
+            ("await tools.exec_command({cmd: '});", "exec_command"),
+            ("await tools.exec_command({extra: {cmd: 'inner'}, cmd: 'outer'});", "exec_command: outer"),
+            ("// @exec: {}\nconst result = 1; text(result);", "const result = 1; text(result);"),
+            ("// 只有注释", ""),
+            ("", "")
+        ];
+        foreach (var (script, summary) in cases)
+        {
+            foreach (var name in new[] { "exec", "functions.exec" })
+            {
+                var call = new SessionMessage { Role = "assistant", ToolName = name, ToolCallId = "exec", Content = script };
+                var result = new SessionMessage { Role = "tool", ToolCallId = "exec", Content = "原始结果" };
+                var view = (CollapsedMessageView)SessionMessageViewBuilder.Build("codex", [call, result]).Single();
+                Assert(view.Title == "工具" + (summary.Length > 0 ? $" · {summary}" : ""),
+                       $"exec 折叠标题应显示实际工具和命令：{view.Title}");
+                Assert(view.Content.Contains(script) && view.Content.Contains(result.Content) && !view.IsExpanded,
+                       "摘要不得更改完整调用、结果或默认折叠状态。");
+                Assert(SessionMessageViewBuilder.Build("claude", [call, result]).Single().Title == $"工具 · {name}",
+                       "Codex exec 摘要不得改变 Claude 工具标题。");
+            }
+        }
+
+        var longCall = new SessionMessage { ToolName = "exec", Content = "await tools.exec_command({cmd: '" + new string('a', 200) + "'});" };
+        var title = SessionMessageViewBuilder.Build("codex", [longCall]).Single().Title;
+        Assert(title.Length == "工具 · ".Length + 81 && title.EndsWith('…'), "长摘要应截断，避免撑开折叠标题。");
+    }
+
+    private static void CodexExecPlansIgnoreExamples()
+    {
+        var script = """
+            // tools.update_plan({plan: []});
+            const example = 'tools.update_plan({plan: []})';
+            const template = `functions.update_plan({plan: []})`;
+            const escaped = "\" tools.update_plan({plan: []})";
+            text(await tools.update_plan({
+                explanation: "保留 } 和 \"引号\"",
+                plan: [{step: "检查", status: "in_progress"}],
+            }));
+            /* functions.update_plan({plan: []}); */
+            await functions.update_plan({plan: [{step: "检查", status: "completed"}]});
+            """;
+        var messages = LoadTestMessages(new CodexSessionParser(), JsonSerializer.Serialize(new
+        {
+            type = "response_item",
+            payload = new { type = "custom_tool_call", name = "exec", call_id = "plans", input = script }
+        }));
+        Assert(messages.Count == 2 && messages[0].Content == "保留 } 和 \"引号\"" &&
+               messages[0].Plan is { Count: 1 } first && first[0].IsInProgress &&
+               messages[1].Plan is { Count: 1 } last && last[0].IsCompleted,
+               "共用分词后应只提取真实计划，保留字符串内容和调用顺序。");
+    }
+
+    private static void UnmatchedToolCallsStayVisible()
+    {
+        // 缺失、重复和大小写不同的 ID 都不能靠工具名或相邻位置猜测配对。
+        List<SessionMessage>[] cases =
+        [
+            [new() { ToolName = "Read", Content = "call-a" }, new() { Role = "tool", Content = "result-a" }],
+            [new() { ToolName = "Read", ToolCallId = "pending", Content = "call-a" }],
+            [new() { Role = "tool", ToolCallId = "orphan", Content = "result-a" }],
+            [new() { ToolName = "Read", ToolCallId = "same", Content = "call-a" },
+             new() { ToolName = "Read", ToolCallId = "same", Content = "call-b" },
+             new() { Role = "tool", ToolCallId = "same", Content = "result-a" }],
+            [new() { ToolName = "Read", ToolCallId = "same", Content = "call-a" },
+             new() { Role = "tool", ToolCallId = "same", Content = "result-a" },
+             new() { Role = "tool", ToolCallId = "same", Content = "result-b" }],
+            [new() { ToolName = "Read", ToolCallId = "ID", Content = "call-a" },
+             new() { Role = "tool", ToolCallId = "id", Content = "result-a" }]
+        ];
+        foreach (var messages in cases)
+        {
+            var views = SessionMessageViewBuilder.Build("codex", messages);
+            Assert(views.Count == messages.Count &&
+                   messages.Select((message, index) => views[index].Content.Contains(message.Content)).All(retained => retained),
+                   "无法唯一配对时，应按原顺序保留所有记录。");
+            Assert(views.Where((_, index) => messages[index].ToolName is not null)
+                .All(view => view.Content.Contains("未找到对应结果")), "无法匹配的调用应说明缺少对应结果。");
+        }
+    }
+
+    private static List<SessionMessage> LoadTestMessages(ISessionParser parser, string jsonl)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"apiswitch-tools-{Guid.NewGuid():N}.jsonl");
+        try
+        {
+            File.WriteAllText(path, jsonl, new UTF8Encoding(false));
+            return parser.LoadMessages(path);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static WeakReference[] OpenAndCloseSessionWindow(bool measureMemory = false)
     {
@@ -263,9 +503,10 @@ internal static class Program
             List<SessionMessage> messages =
             [
                 new() { Role = "assistant", Content = "# Memory check\n\n**Markdown** `inline_code`\n\n> quote line\n\n```json\n{\"a\": 1}\n```\n\n- item 1\n  ```csharp\n  var x = 1;\n  ```\n\n| K | V |\n| - | - |\n| a | b |\n\n" + new string('a', 200) },
-                new() { Role = "user", Content = "image", ImageDataUrls = [PixelImage] },
+                new() { Role = "assistant", ToolName = "view_image", ToolCallId = "preview", Content = "test.png" },
+                new() { Role = "tool", ToolCallId = "preview", Content = "image", ImageDataUrls = [PixelImage] },
                 new() { Role = "tool", Content = new string('b', 50_000) },
-                new() { Role = "assistant", Content = new string('c', 50_000), Plan = [new("Check memory", "in_progress")] }
+                new() { Role = "assistant", Content = new string('c', 50_000), Plan = [new("Read messages", "completed"), new("Check memory", "in_progress"), new("Close window", "pending")] }
             ];
             if (measureMemory)
             {
@@ -287,7 +528,9 @@ internal static class Program
             var firstContainer = items.ItemContainerGenerator.ContainerFromIndex(0);
 #endif
             var views = items.ItemsSource!.Cast<SessionMessageView>().ToArray();
-            Assert(views.Length == messages.Count && firstContainer is not null, "详情应保留所有消息并生成首屏控件。");
+            Assert(views.Length == messages.Count - 1 && firstContainer is not null &&
+                   views[1] is CollapsedMessageView { IsExpanded: true, ImageDataUrls.Count: 1 },
+                   "详情应合并工具调用与图片结果，保留其他消息并生成首屏控件。");
             var references = new List<WeakReference>
             {
                 new WeakReference(window),

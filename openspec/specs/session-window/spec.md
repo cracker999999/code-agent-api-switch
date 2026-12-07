@@ -132,6 +132,30 @@ WPF 与 Avalonia 的会话详情 SHALL 在点击会话 UUID 时打开 `SourcePat
 - **WHEN** WPF 或 Avalonia 渲染 role=error 的消息，包括 Codex 任务完成事件中的错误
 - **THEN** 在原消息位置直接显示红色错误文字，并保留完整错误正文和发生时间
 
+### Requirement: 工具调用与结果配对显示
+WPF 与 Avalonia SHALL 将 Claude Code 和 Codex 的普通工具调用及对应结果显示为同一个工具组，使用调用 ID 配对，并按调用在消息流中的顺序排列。
+
+#### Scenario: 并行工具结果乱序返回
+- **WHEN** 同时发起多个工具调用，结果以不同顺序返回
+- **THEN** 每个工具组显示工具名称、调用参数和该 ID 对应的结果，结果不再单独插入消息流；同名工具也分别配对
+- **AND** 保留调用和结果各自的时间、错误标记，以及普通消息的相对顺序
+
+#### Scenario: 无法唯一配对
+- **WHEN** 调用或结果缺少 ID、没有对应记录，或同一 ID 出现多个调用或多个结果
+- **THEN** 不按名称、时间或相邻位置猜测配对，保留各条记录；无法匹配的调用显示“未找到对应结果”
+
+#### Scenario: Codex exec 折叠标题摘要
+- **WHEN** 显示 Codex 的 exec 或 functions.exec 工具组
+- **THEN** 标题使用“工具 · 摘要”，不显示外层 exec 或 functions.exec 名称；摘要显示脚本内直接调用的工具名称，exec_command 的字面量 cmd 同时显示命令摘要，多个调用按脚本顺序列出
+- **AND** 忽略注释和字符串中的示例调用；没有识别到工具时显示脚本开头，摘要合并空白并在超过 80 字符时添加省略号
+- **AND** 摘要为空时标题仅显示“工具”
+- **AND** 不执行脚本、不推算动态参数，展开后的完整调用、结果、配对和其他工具标题保持不变
+
+#### Scenario: 工具组中的空结果与图片
+- **WHEN** 对应结果为空或含有图片
+- **THEN** 空结果仍与调用成组，图片结果在组内默认展开并支持原有预览操作；纯文本工具组默认折叠
+- **AND** 展开时才创建纯文本内容控件，切换或关闭详情时沿用原有图片释放机制
+
 ### Requirement: 助手回复 Markdown 渲染
 WPF 与 Avalonia 的会话详情 SHALL 渲染助手回复中的标题、强调、列表、引用、代码块、链接和表格，并支持选择与复制文本。
 
@@ -148,11 +172,12 @@ WPF 与 Avalonia 的会话详情 SHALL 渲染助手回复中的标题、强调�
 - **THEN** 仅允许打开 HTTP 或 HTTPS 网页，禁止启动本地文件或自定义协议，打开失败时提示错误
 
 ### Requirement: Codex 计划更新显示
-WPF 与 Avalonia SHALL 在会话详情中按原始消息顺序直接显示计划更新，使用浅色背景和 Updated Plan 标题，文本支持选择与复制。
+WPF 与 Avalonia SHALL 在会话详情中按原始消息顺序直接显示计划更新，使用浅色圆角卡片、Updated Plan 标题和分段进度条，文本支持选择与复制。
 
 #### Scenario: 显示计划说明与步骤
 - **WHEN** 计划包含 explanation 和多个步骤
-- **THEN** 在标题下以斜体显示说明，再以缩进列表显示步骤；pending 使用空复选框，in_progress 使用空复选框和蓝色加粗文字，completed 使用勾选框
+- **THEN** 标题下的进度条按步骤顺序显示等宽分段，completed 为绿色，in_progress 为蓝色，pending 为浅灰色；分段数量随步骤数量变化
+- **AND** 进度条下以斜体显示说明，步骤列表与标题左侧对齐；pending 使用 ○，in_progress 使用 ▶ 和蓝色加粗文字，completed 使用 ✓
 - **AND** 保留计划时间供悬停查看，缺少说明时不保留空说明行
 
 #### Scenario: 多次更新计划

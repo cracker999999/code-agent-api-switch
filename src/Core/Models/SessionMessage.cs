@@ -11,11 +11,25 @@ public class SessionMessage
     public List<SessionPlanStep>? Plan { get; set; }
 
     public DateTime? Timestamp { get; set; }
+
+    // 调用与结果共用 ID；ToolName 仅在调用端设置，缺少 ID 时也保留调用本身。
+    public string? ToolCallId { get; set; }
+
+    public string? ToolName { get; set; }
+
+    public bool IsToolError { get; set; }
 }
 
 public sealed record SessionPlanStep(string Step, string Status)
 {
+    public bool IsCompleted => Status == "completed";
+
     public bool IsInProgress => Status == "in_progress";
 
-    public string Marker => Status == "completed" ? "☑" : "☐";
+    public string Marker => Status switch
+    {
+        "completed" => "✓",
+        "in_progress" => "▶",
+        _ => "○"
+    };
 }
