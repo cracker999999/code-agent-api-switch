@@ -207,7 +207,8 @@ public class ApiTestService
         request.Headers.TryAddWithoutValidation("x-codex-turn-metadata", turnMetadata);
         request.Headers.TryAddWithoutValidation("x-codex-window-id", $"{sessionId}:0");
         request.Headers.TryAddWithoutValidation("x-client-request-id", sessionId);
-        request.Headers.TryAddWithoutValidation("session_id", sessionId);
+        // 使用官方会话头名称，避免触发供应商的客户端校验。
+        request.Headers.TryAddWithoutValidation("session-id", sessionId);
         request.Headers.TryAddWithoutValidation("authorization", $"Bearer {provider.ApiKey}");
         request.Headers.TryAddWithoutValidation("accept", "text/event-stream");
         request.Headers.TryAddWithoutValidation("user-agent", $"codex-tui/{settings.CodexVersion} (Windows 10.0.19045; x86_64) WindowsTerminal (codex-tui; {settings.CodexVersion})");
