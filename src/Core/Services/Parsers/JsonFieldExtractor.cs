@@ -202,7 +202,7 @@ public static class JsonFieldExtractor
         return string.Empty;
     }
 
-    private static DateTime? ParseDateTime(JsonElement value)
+    internal static DateTime? ParseDateTime(JsonElement value)
     {
         // 字符串格式时间
         if (value.ValueKind == JsonValueKind.String)

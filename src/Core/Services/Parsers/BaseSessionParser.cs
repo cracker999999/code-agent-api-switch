@@ -7,6 +7,22 @@ namespace APISwitch.Services.Parsers;
 /// </summary>
 public abstract class BaseSessionParser
 {
+    // Codex / Claude / Grok 的会话标题都只取最后一级目录名。
+    protected static string BuildSessionTitle(string projectDir, string fallback)
+    {
+        if (!string.IsNullOrWhiteSpace(projectDir))
+        {
+            var normalized = projectDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var name = Path.GetFileName(normalized);
+            if (!string.IsNullOrWhiteSpace(name))
+            {
+                return name;
+            }
+        }
+
+        return fallback;
+    }
+
     /// <summary>
     /// 标准化标题文本：trim + 截断到 80 字符
     /// </summary>

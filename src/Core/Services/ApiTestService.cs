@@ -211,7 +211,7 @@ public class ApiTestService
         request.Headers.TryAddWithoutValidation("authorization", $"Bearer {provider.ApiKey}");
         request.Headers.TryAddWithoutValidation("accept", "text/event-stream");
         request.Headers.TryAddWithoutValidation("user-agent", $"codex-tui/{settings.CodexVersion} (Windows 10.0.19045; x86_64) WindowsTerminal (codex-tui; {settings.CodexVersion})");
-        request.Headers.TryAddWithoutValidation("originator", "codex_tui");
+        request.Headers.TryAddWithoutValidation("originator", "codex-tui");
     }
 
     private static void AddClaudeRequestHeaders(

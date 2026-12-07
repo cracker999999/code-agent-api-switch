@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using APISwitch.Models;
+using static APISwitch.Services.Parsers.JsonFieldExtractor;
 
 namespace APISwitch.Services.Parsers;
 
@@ -893,21 +894,6 @@ public class GrokSessionParser : BaseSessionParser, ISessionParser
         }
     }
 
-    private static bool TryGetProperty(JsonElement element, string propertyName, out JsonElement value)
-    {
-        return JsonFieldExtractor.TryGetProperty(element, propertyName, out value);
-    }
-
-    private static bool TryGetString(JsonElement element, string propertyName, out string value)
-    {
-        return JsonFieldExtractor.TryGetString(element, propertyName, out value);
-    }
-
-    private static string? FindString(JsonElement root, params string[] propertyNames)
-    {
-        return JsonFieldExtractor.FindString(root, propertyNames);
-    }
-
     private static bool IsMetadataType(string? eventType)
     {
         return string.Equals(eventType, "session_meta", StringComparison.OrdinalIgnoreCase) ||
@@ -1026,21 +1012,5 @@ public class GrokSessionParser : BaseSessionParser, ISessionParser
         {
             target = value;
         }
-    }
-
-    // Grok 特有的 BuildSessionTitle：只取最后一级目录名
-    private static string BuildSessionTitle(string projectDir, string fallback)
-    {
-        if (!string.IsNullOrWhiteSpace(projectDir))
-        {
-            var normalized = projectDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            var name = Path.GetFileName(normalized);
-            if (!string.IsNullOrWhiteSpace(name))
-            {
-                return name;
-            }
-        }
-
-        return fallback;
     }
 }

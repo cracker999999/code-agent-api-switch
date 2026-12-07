@@ -1,4 +1,3 @@
-using System.Text.Json;
 using APISwitch.Models;
 using APISwitch.Services;
 using APISwitch.UI.Services;
@@ -11,9 +10,6 @@ namespace APISwitch.UI.Views;
 
 public partial class ProviderDrawer : UserControl
 {
-    private const string ProviderClipboardType = "APISwitch.ProviderClipboard";
-    private const int ProviderClipboardVersion = 1;
-
     private readonly Provider _provider;
     private readonly ModelDiscoveryService? _modelDiscoveryService;
     private readonly ApiTestService? _apiTestService;
@@ -175,26 +171,20 @@ public partial class ProviderDrawer : UserControl
             return;
         }
 
-        var payload = new ProviderClipboardPayload
+        var provider = new ProviderClipboardData
         {
-            Type = ProviderClipboardType,
-            Version = ProviderClipboardVersion,
-            Provider = new ProviderClipboardData
-            {
-                Name = NameTextBox.Text?.Trim() ?? string.Empty,
-                BaseUrl = BaseUrlTextBox.Text?.Trim() ?? string.Empty,
-                ApiKey = ApiKeyTextBox.Text?.Trim() ?? string.Empty,
-                TestModel = TestModelTextBox.Text?.Trim() ?? string.Empty,
-                Remark = RemarkTextBox.Text?.Trim() ?? string.Empty,
-                UseChatCompletions = UseChatCompletionsCheckBox.IsChecked == true,
-                UseGeminiNative = IsGeminiNativeSelected,
-                ReplaceGeminiSystemPrompt = ShouldReplaceGeminiSystemPrompt,
-                UseGeminiNonStreaming = ShouldUseGeminiNonStreaming
-            }
+            Name = NameTextBox.Text?.Trim() ?? string.Empty,
+            BaseUrl = BaseUrlTextBox.Text?.Trim() ?? string.Empty,
+            ApiKey = ApiKeyTextBox.Text?.Trim() ?? string.Empty,
+            TestModel = TestModelTextBox.Text?.Trim() ?? string.Empty,
+            Remark = RemarkTextBox.Text?.Trim() ?? string.Empty,
+            UseChatCompletions = UseChatCompletionsCheckBox.IsChecked == true,
+            UseGeminiNative = IsGeminiNativeSelected,
+            ReplaceGeminiSystemPrompt = ShouldReplaceGeminiSystemPrompt,
+            UseGeminiNonStreaming = ShouldUseGeminiNonStreaming
         };
 
-        var content = JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true });
-        await ClipboardService.CopyTextAsync(owner, content);
+        await ClipboardService.CopyTextAsync(owner, provider.Serialize());
     }
 
     private async void QuickPasteButton_Click(object? sender, RoutedEventArgs e)
@@ -218,39 +208,21 @@ public partial class ProviderDrawer : UserControl
             return;
         }
 
-        ProviderClipboardPayload? payload;
-        try
+        if (!ProviderClipboardData.TryDeserialize(clipboardContent, out var provider, out var error))
         {
-            payload = JsonSerializer.Deserialize<ProviderClipboardPayload>(clipboardContent, new JsonSerializerOptions
-            {
-                PropertyNameCaseInsensitive = true
-            });
-        }
-        catch (JsonException ex)
-        {
-            await DialogService.ShowErrorAsync(owner, "错误", $"粘贴失败：结构化内容格式错误。{ex.Message}");
+            await DialogService.ShowErrorAsync(owner, "错误", error);
             return;
         }
 
-        // Fail Fast: 只接受本功能写入的结构化数据，避免未知结构污染表单输入。
-        if (payload is null ||
-            payload.Provider is null ||
-            !string.Equals(payload.Type, ProviderClipboardType, StringComparison.Ordinal) ||
-            payload.Version != ProviderClipboardVersion)
-        {
-            await DialogService.ShowErrorAsync(owner, "错误", "粘贴失败：剪贴板内容不是有效的供应商结构化数据");
-            return;
-        }
-
-        NameTextBox.Text = payload.Provider.Name ?? string.Empty;
-        BaseUrlTextBox.Text = payload.Provider.BaseUrl ?? string.Empty;
-        ApiKeyTextBox.Text = payload.Provider.ApiKey ?? string.Empty;
-        TestModelTextBox.Text = payload.Provider.TestModel ?? string.Empty;
-        RemarkTextBox.Text = payload.Provider.Remark ?? string.Empty;
-        UseChatCompletionsCheckBox.IsChecked = payload.Provider.UseChatCompletions;
-        UseGeminiNativeCheckBox.IsChecked = _provider.ToolType is 0 or 1 && payload.Provider.UseGeminiNative;
-        ReplaceGeminiSystemPromptCheckBox.IsChecked = IsGeminiNativeSelected && payload.Provider.ReplaceGeminiSystemPrompt;
-        UseGeminiNonStreamingCheckBox.IsChecked = IsGeminiNativeSelected && payload.Provider.UseGeminiNonStreaming;
+        NameTextBox.Text = provider.Name ?? string.Empty;
+        BaseUrlTextBox.Text = provider.BaseUrl ?? string.Empty;
+        ApiKeyTextBox.Text = provider.ApiKey ?? string.Empty;
+        TestModelTextBox.Text = provider.TestModel ?? string.Empty;
+        RemarkTextBox.Text = provider.Remark ?? string.Empty;
+        UseChatCompletionsCheckBox.IsChecked = provider.UseChatCompletions;
+        UseGeminiNativeCheckBox.IsChecked = _provider.ToolType is 0 or 1 && provider.UseGeminiNative;
+        ReplaceGeminiSystemPromptCheckBox.IsChecked = IsGeminiNativeSelected && provider.ReplaceGeminiSystemPrompt;
+        UseGeminiNonStreamingCheckBox.IsChecked = IsGeminiNativeSelected && provider.UseGeminiNonStreaming;
     }
 
     private void AdapterCheckBox_Checked(object? sender, RoutedEventArgs e)
@@ -385,12 +357,5 @@ public partial class ProviderDrawer : UserControl
         ModelListBox.ItemsSource = _allModels
             .Where(model => model.Contains(keyword, StringComparison.OrdinalIgnoreCase))
             .ToList();
-    }
-
-    private sealed class ProviderClipboardPayload
-    {
-        public string Type { get; set; } = string.Empty;
-        public int Version { get; set; }
-        public ProviderClipboardData? Provider { get; set; }
     }
 }

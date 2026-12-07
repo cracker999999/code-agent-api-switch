@@ -503,23 +503,4 @@ public class ClaudeSessionParser : BaseSessionParser, ISessionParser
 
         return string.Empty;
     }
-
-    /// <summary>
-    /// 从多个可能的字段名中查找 DateTime
-    /// </summary>
-    // Claude 特有的 BuildSessionTitle：只取最后一级目录名
-    private static string BuildSessionTitle(string projectDir, string fallback)
-    {
-        if (!string.IsNullOrWhiteSpace(projectDir))
-        {
-            var normalized = projectDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            var name = Path.GetFileName(normalized);
-            if (!string.IsNullOrWhiteSpace(name))
-            {
-                return name;
-            }
-        }
-
-        return fallback;
-    }
 }

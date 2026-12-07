@@ -34,9 +34,6 @@ public partial class SessionView : UserControl
     private readonly SearchDebouncer _searchDebouncer;
     private bool _isDisposed;
 
-    internal Dictionary<string, Bitmap> MessageImages => _messageImages;
-    internal SearchDebouncer SearchDebouncer => _searchDebouncer;
-
     public SessionView() : this(null)
     {
     }

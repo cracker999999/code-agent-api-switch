@@ -12,12 +12,12 @@ using APISwitch.Services.Parsers;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
-using SessionWindow = APISwitch.UI.Views.SessionWindow;
+using SessionView = APISwitch.UI.Views.SessionView;
 #else
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
-using SessionWindow = WPF.Views.SessionWindow;
+using SessionView = WPF.Views.SessionView;
 #endif
 
 internal static class Program
@@ -102,7 +102,7 @@ internal static class Program
                 } while (timeout.Elapsed < TimeSpan.FromSeconds(10));
 
                 Assert(references.All(reference => !reference.IsAlive),
-                    $"第 {iteration + 1} 次关闭后仍有对象被引用（窗口、消息控件、计划、旧集合、正文、终结后正文、占位集合、新集合）：{string.Join(", ", references.Select(reference => reference.IsAlive))}。");
+                    $"第 {iteration + 1} 次关闭后仍有对象被引用（窗口、视图、消息控件、计划、旧集合、正文、终结后正文、占位集合、新集合）：{string.Join(", ", references.Select(reference => reference.IsAlive))}。");
             }
 
             Console.WriteLine("PASS: Claude/Codex 工具配对、计划状态、取消读取、释放文件、关闭清理及连续三次窗口/消息回收。");
@@ -166,7 +166,7 @@ internal static class Program
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static WeakReference CloseWhileListLoads()
     {
-        var window = new SessionWindow("codex") { ShowActivated = false, ShowInTaskbar = false, Opacity = 0 };
+        var (window, _) = CreateSessionHost("codex");
         window.Show();
         window.Close();
         return new WeakReference(window);
@@ -206,12 +206,12 @@ internal static class Program
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static WeakReference OpenAndCloseSessionList()
     {
-        var window = new SessionWindow("codex") { ShowActivated = false, ShowInTaskbar = false, Opacity = 0 };
+        var (window, view) = CreateSessionHost("codex");
         window.Show();
         try
         {
             var timeout = Stopwatch.StartNew();
-            while (GetControl<TextBlock>(window, "SessionCountTextBlock").Text!.Contains("加载"))
+            while (GetControl<TextBlock>(view, "SessionCountTextBlock").Text!.Contains("加载"))
             {
                 Assert(timeout.Elapsed < TimeSpan.FromSeconds(60), "会话列表加载超时。");
                 PumpDispatcher();
@@ -491,12 +491,7 @@ internal static class Program
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static WeakReference[] OpenAndCloseSessionWindow(bool measureMemory = false)
     {
-        var window = new SessionWindow("grok")
-        {
-            ShowActivated = false,
-            ShowInTaskbar = false,
-            Opacity = 0
-        };
+        var (window, view) = CreateSessionHost("grok");
         window.Show();
         try
         {
@@ -517,14 +512,14 @@ internal static class Program
                 }
             }
 
-            typeof(SessionWindow).GetMethod("RenderMessages", PrivateInstance)!.Invoke(window, [messages]);
+            typeof(SessionView).GetMethod("RenderMessages", PrivateInstance)!.Invoke(view, [messages]);
 #if AVALONIA
             PumpDispatcher();
-            var items = GetControl<ItemsControl>(window, "MessagesItemsControl");
+            var items = GetControl<ItemsControl>(view, "MessagesItemsControl");
             var firstContainer = items.ContainerFromIndex(0);
 #else
             window.UpdateLayout();
-            var items = GetControl<ItemsControl>(window, "MessagesListControl");
+            var items = GetControl<ItemsControl>(view, "MessagesListControl");
             var firstContainer = items.ItemContainerGenerator.ContainerFromIndex(0);
 #endif
             var views = items.ItemsSource!.Cast<SessionMessageView>().ToArray();
@@ -534,6 +529,7 @@ internal static class Program
             var references = new List<WeakReference>
             {
                 new WeakReference(window),
+                new WeakReference(view),
                 new WeakReference(firstContainer),
                 new WeakReference(views[3]),
                 new WeakReference(items.ItemsSource),
@@ -542,14 +538,14 @@ internal static class Program
                 new WeakReference(views[^1].Content, trackResurrection: true)
             };
 #if AVALONIA
-            var images = (IDictionary)typeof(SessionWindow).GetField("_messageImages", PrivateInstance)!.GetValue(window)!;
+            var images = (IDictionary)typeof(SessionView).GetField("_messageImages", PrivateInstance)!.GetValue(view)!;
             Assert(images.Count == 1, "图片测试数据必须成功解码。");
             var bitmap = (Avalonia.Media.Imaging.Bitmap)images[PixelImage]!;
 #endif
             // 占位提示也经过集合视图；切换后应连同其数据源一起释放。
-            typeof(SessionWindow).GetMethod("ShowMessagePlaceholder", PrivateInstance)!.Invoke(window, ["loading"]);
+            typeof(SessionView).GetMethod("ShowMessagePlaceholder", PrivateInstance)!.Invoke(view, ["loading"]);
             references.Add(new WeakReference(items.ItemsSource));
-            typeof(SessionWindow).GetMethod("RenderMessages", PrivateInstance)!.Invoke(window, [messages]);
+            typeof(SessionView).GetMethod("RenderMessages", PrivateInstance)!.Invoke(view, [messages]);
             references.Add(new WeakReference(items.ItemsSource));
             PumpDispatcher();
 #if AVALONIA
@@ -562,16 +558,16 @@ internal static class Program
                 ReportMemory("opened-details");
             }
 
-            var debouncer = typeof(SessionWindow).GetField("_searchDebouncer", PrivateInstance)!.GetValue(window)!;
+            var debouncer = typeof(SessionView).GetField("_searchDebouncer", PrivateInstance)!.GetValue(view)!;
             debouncer.GetType().GetMethod("Restart")!.Invoke(debouncer, null);
             window.Close();
             Assert(window.Content is null && items.ItemsSource is null, "关闭应立即清空详情数据源。");
 #if AVALONIA
-            Assert(GetControl<ItemsControl>(window, "SessionGroupsItemsControl").ItemsSource is null, "关闭应清空会话列表。");
+            Assert(GetControl<ItemsControl>(view, "SessionGroupsItemsControl").ItemsSource is null, "关闭应清空会话列表。");
             Assert(images.Count == 0, "关闭应清空详情位图。");
             AssertBitmapDisposed(bitmap);
 #else
-            Assert(GetControl<ListBox>(window, "SessionListBox").ItemsSource is null, "关闭应清空会话列表。");
+            Assert(GetControl<ListBox>(view, "SessionListBox").ItemsSource is null, "关闭应清空会话列表。");
 #endif
             if (measureMemory)
             {
@@ -586,7 +582,7 @@ internal static class Program
             }
 
             Assert(items.ItemsSource is null, "后台任务不得重新填充已关闭的详情。");
-            typeof(SessionWindow).GetMethod("ShowMessagePlaceholder", PrivateInstance)!.Invoke(window, ["late result"]);
+            typeof(SessionView).GetMethod("ShowMessagePlaceholder", PrivateInstance)!.Invoke(view, ["late result"]);
             Assert(items.ItemsSource is null, "迟到的回调不得重新创建详情占位控件。");
             return references.ToArray();
         }
@@ -599,12 +595,34 @@ internal static class Program
         }
     }
 
-    private static T GetControl<T>(SessionWindow window, string name) where T : class
+    private static (Window Window, SessionView View) CreateSessionHost(string providerId)
+    {
+        var view = new SessionView(providerId) { Margin = new Thickness(16) };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 640,
+            ShowActivated = false,
+            ShowInTaskbar = false,
+            Opacity = 0
+        };
+        // 普通 Window 不负责释放内嵌视图；与主窗口切页一样，先取消任务再断开内容引用。
+        window.Closed += static (sender, _) =>
+        {
+            var host = (Window)sender!;
+            ((SessionView)host.Content!).DisposeView();
+            host.Content = null;
+        };
+        return (window, view);
+    }
+
+    private static T GetControl<T>(SessionView view, string name) where T : class
     {
 #if AVALONIA
-        return (T)(object)window.FindControl<Control>(name)!;
+        return (T)(object)view.FindControl<Control>(name)!;
 #else
-        return (T)window.FindName(name);
+        return (T)view.FindName(name);
 #endif
     }
 

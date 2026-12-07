@@ -360,22 +360,7 @@ WHERE Id = $id;";
         }
     }
 
-    public void MoveProviderUp(int id, int toolType)
-    {
-        MoveProvider(id, toolType, currentIndex => currentIndex - 1);
-    }
-
-    public void MoveProviderDown(int id, int toolType)
-    {
-        MoveProvider(id, toolType, currentIndex => currentIndex + 1);
-    }
-
     public void MoveProviderToIndex(int id, int toolType, int destinationIndex)
-    {
-        MoveProvider(id, toolType, _ => destinationIndex);
-    }
-
-    private void MoveProvider(int id, int toolType, Func<int, int> getDestinationIndex)
     {
         lock (_syncRoot)
         {
@@ -409,7 +394,7 @@ ORDER BY SortOrder ASC, Id ASC;";
                 return;
             }
 
-            var destinationIndex = Math.Clamp(getDestinationIndex(currentIndex), 0, providerOrders.Count - 1);
+            destinationIndex = Math.Clamp(destinationIndex, 0, providerOrders.Count - 1);
             if (destinationIndex == currentIndex)
             {
                 transaction.Rollback();

@@ -34,8 +34,6 @@ public partial class SessionView : System.Windows.Controls.UserControl
     private readonly SearchDebouncer _searchDebouncer;
     private bool _isDisposed;
 
-    internal SearchDebouncer SearchDebouncer => _searchDebouncer;
-
     public SessionView(string? initialProviderId = null)
     {
         _currentProviderId = SessionService.NormalizeProviderId(initialProviderId);

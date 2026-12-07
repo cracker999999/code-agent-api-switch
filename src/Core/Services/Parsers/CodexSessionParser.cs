@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -535,77 +534,7 @@ public class CodexSessionParser : BaseSessionParser, ISessionParser
             return null;
         }
 
-        return ParseDateTime(value);
-    }
-
-    private static DateTime? ParseDateTime(JsonElement value)
-    {
-        if (value.ValueKind == JsonValueKind.String)
-        {
-            var raw = value.GetString();
-            if (string.IsNullOrWhiteSpace(raw))
-            {
-                return null;
-            }
-
-            if (DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var dto))
-            {
-                return dto.LocalDateTime;
-            }
-
-            if (long.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var unixFromString))
-            {
-                return ParseUnixTime(unixFromString);
-            }
-
-            return null;
-        }
-
-        if (value.ValueKind == JsonValueKind.Number)
-        {
-            if (value.TryGetInt64(out var unix))
-            {
-                return ParseUnixTime(unix);
-            }
-
-            if (value.TryGetDouble(out var unixDouble))
-            {
-                var unixLong = Convert.ToInt64(Math.Truncate(unixDouble));
-                return ParseUnixTime(unixLong);
-            }
-        }
-
-        return null;
-    }
-
-    private static DateTime? ParseUnixTime(long unix)
-    {
-        try
-        {
-            return unix > 9_999_999_999
-                ? DateTimeOffset.FromUnixTimeMilliseconds(unix).LocalDateTime
-                : DateTimeOffset.FromUnixTimeSeconds(unix).LocalDateTime;
-        }
-        catch (ArgumentOutOfRangeException)
-        {
-            return null;
-        }
-    }
-
-    // Codex 特有的 BuildSessionTitle：只取最后一级目录名
-    private static string BuildSessionTitle(string projectDir, string fallback)
-    {
-        if (!string.IsNullOrWhiteSpace(projectDir))
-        {
-            var normalized = projectDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            var name = Path.GetFileName(normalized);
-            if (!string.IsNullOrWhiteSpace(name))
-            {
-                return name;
-            }
-        }
-
-        return fallback;
+        return JsonFieldExtractor.ParseDateTime(value);
     }
 
     private static string BuildAgentTitle(string? agentPath, string? agentNickname)

@@ -35,6 +35,7 @@ internal static partial class Program
         var directory = Directory.CreateTempSubdirectory("apiswitch-proxy-tests-");
         try
         {
+            ProviderClipboardRoundTripsAndValidates();
             RequestMapping();
             SystemPromptReplacement();
             ThinkingMapping();
@@ -53,6 +54,58 @@ internal static partial class Program
         {
             SqliteConnection.ClearAllPools();
             directory.Delete(recursive: true);
+        }
+    }
+
+    private static void ProviderClipboardRoundTripsAndValidates()
+    {
+        var source = new ProviderClipboardData
+        {
+            Name = "测试供应商", BaseUrl = "https://example.test/v1", ApiKey = "fake-key",
+            TestModel = "test-model", Remark = "第一行\n第二行", UseChatCompletions = true,
+            UseGeminiNative = true, ReplaceGeminiSystemPrompt = true, UseGeminiNonStreaming = true
+        };
+        var serialized = source.Serialize();
+        var payload = Json(serialized);
+        Assert(payload["Type"]!.GetValue<string>() == "APISwitch.ProviderClipboard" &&
+            payload["Version"]!.GetValue<int>() == 1 &&
+            JsonNode.DeepEquals(payload["Provider"], JsonSerializer.SerializeToNode(source)),
+            "复制必须保留旧版 Type / Version / Provider 格式及全部供应商字段");
+        Assert(ProviderClipboardData.TryDeserialize(serialized, out var restored, out var error) &&
+            error.Length == 0 && JsonNode.DeepEquals(JsonSerializer.SerializeToNode(restored), JsonSerializer.SerializeToNode(source)),
+            "共享剪贴板编解码必须完整保留字段和换行");
+
+        const string legacy = """
+            {"type":"APISwitch.ProviderClipboard","version":1,"provider":{"name":"旧供应商","baseurl":"https://example.test","apikey":"fake"}}
+            """;
+        Assert(ProviderClipboardData.TryDeserialize(legacy, out var old, out _) &&
+            old.Name == "旧供应商" && old.BaseUrl == "https://example.test" && old.ApiKey == "fake" &&
+            !old.UseChatCompletions && !old.UseGeminiNative && !old.ReplaceGeminiSystemPrompt && !old.UseGeminiNonStreaming,
+            "旧版剪贴板应兼容字段大小写，并将缺失的适配开关默认为关闭");
+        Assert(ProviderClipboardData.TryDeserialize(
+            """{"Type":"APISwitch.ProviderClipboard","Version":1,"Provider":{"Name":null,"UseGeminiNative":true}}""",
+            out var optional, out _) && optional.Name is null && optional.UseGeminiNative &&
+            !optional.ReplaceGeminiSystemPrompt && !optional.UseGeminiNonStreaming,
+            "空字符串字段及旧 Gemini 数据必须保留原有解析行为");
+
+        foreach (var invalid in new[]
+        {
+            "null", "{}", JsonSerializer.Serialize(source),
+            """{"Type":"apiswitch.providerclipboard","Version":1,"Provider":{}}""",
+            """{"Type":"APISwitch.ProviderClipboard","Version":2,"Provider":{}}""",
+            """{"Type":"APISwitch.ProviderClipboard","Provider":{}}""",
+            """{"Type":"APISwitch.ProviderClipboard","Version":1,"Provider":null}"""
+        })
+        {
+            Assert(!ProviderClipboardData.TryDeserialize(invalid, out var provider, out error) && provider is null &&
+                error == "粘贴失败：剪贴板内容不是有效的供应商结构化数据",
+                "错误类型、版本和缺失供应商数据必须拒绝，不能返回可粘贴的部分数据");
+        }
+        foreach (var malformed in new[] { "{", "[]", """{"Version":"one"}""" })
+        {
+            Assert(!ProviderClipboardData.TryDeserialize(malformed, out var provider, out error) && provider is null &&
+                error.StartsWith("粘贴失败：结构化内容格式错误。", StringComparison.Ordinal),
+                "JSON 格式错误必须保留独立的错误提示");
         }
     }
 
