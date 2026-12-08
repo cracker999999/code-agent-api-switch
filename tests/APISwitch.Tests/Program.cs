@@ -79,6 +79,7 @@ internal static class Program
             ClaudeToolCallsStayPaired();
             ClaudeHeadersApplyToScanAndDetails();
             CodexToolCallsStayPaired();
+            CodexMultiAgentRoleDefaultsToCollapsed();
             CodexExecTitlesDescribeCalls();
             CodexExecPlansIgnoreExamples();
             UnmatchedToolCallsStayVisible();
@@ -381,6 +382,56 @@ internal static class Program
         Assert(views[0] is CollapsedMessageView { Title: "developer" } && views[3].Content == "中间说明" &&
                views[6] is PlanMessageView { Title: "Updated Plan" } plan && plan.Steps[0].IsInProgress &&
                views[7].Content == "完成", "工具分组不得改变系统指令、普通消息和计划卡片。");
+    }
+
+    private static void CodexMultiAgentRoleDefaultsToCollapsed()
+    {
+        var messages = LoadTestMessages(new CodexSessionParser(), """
+            {"type":"session_meta","payload":{"id":"multi-agent-test"}}
+            {"type":"response_item","payload":{"type":"message","role":"developer","content":"系统指令"}}
+            {"type":"response_item","payload":{"type":"message","role":"user","content":"项目指令"}}
+            {"type":"response_item","timestamp":"2026-12-08T00:51:51Z","payload":{"type":"message","role":"developer","content":[{"type":"input_text","text":"<multi_agent_role>角色指令\n第二行</multi_agent_role>"}]}}
+            """);
+        Assert(messages.Count == 3, "第 4 行的多代理角色指令应保留为 developer 消息。");
+        foreach (var provider in new[] { "codex", "claude", "grok" })
+        {
+            var views = SessionMessageViewBuilder.Build(provider, messages);
+            Assert(views.Count == 3 && views[1] is BubbleMessageView,
+                   "折叠不得删除消息或改变用户消息样式。");
+            Assert((views[0] is CollapsedMessageView { IsExpanded: false }) == (provider != "claude"),
+                   "首条 developer 消息应保留原有折叠规则。");
+            Assert(provider == "codex"
+                       ? views[2] is CollapsedMessageView { Title: "developer", IsExpanded: false }
+                       : views[2] is BubbleMessageView,
+                   "只有 Codex 的多代理角色指令应额外默认折叠。");
+            Assert(views[2].Content == messages[2].Content &&
+                   views[2].TimestampText == messages[2].Timestamp!.Value.ToString("yyyy/M/d HH:mm:ss"),
+                   "折叠应保留完整正文和时间，供展开查看。");
+        }
+
+        var instruction = messages[2].Content;
+        var padded = new SessionMessage { Role = "DEVELOPER", Content = $" \n{instruction}\n " };
+        Assert(SessionMessageViewBuilder.Build("CODEX", [messages[1], padded])[1]
+                   is CollapsedMessageView { IsExpanded: false },
+               "标签识别应允许首尾空白，且不依赖固定行号或角色大小写。");
+
+        SessionMessage[] ordinaryMessages =
+        [
+            new() { Role = "developer", Content = "普通指令" },
+            new() { Role = "developer", Content = "<multi_agent_role>未闭合" },
+            new() { Role = "developer", Content = "说明：" + instruction },
+            new() { Role = "developer", Content = instruction + "补充正文" },
+            new() { Role = "user", Content = instruction },
+            new() { Role = "assistant", Content = instruction },
+            new() { Role = "developer", Content = instruction, ImageDataUrls = [PixelImage] }
+        ];
+        foreach (var message in ordinaryMessages)
+        {
+            Assert(SessionMessageViewBuilder.Build("codex", [messages[1], message])[1]
+                       is BubbleMessageView bubble && bubble.Content == message.Content &&
+                   bubble.ImageDataUrls.SequenceEqual(message.ImageDataUrls),
+                   "普通消息、非 developer、非完整标签块和图片消息应继续直接显示。");
+        }
     }
 
     private static void CodexExecTitlesDescribeCalls()

@@ -20,9 +20,6 @@ public static class SessionMessageViewBuilder
 
     public static List<SessionMessageView> Build(string? providerId, IReadOnlyList<SessionMessage> messages)
     {
-        // Codex 与 Grok 的首条 developer 消息是系统指令,折叠显示;Claude 会话没有这个约定。
-        var isCodexStyleSession = SessionService.IsCodex(providerId) || SessionService.IsGrok(providerId);
-
         // 并行调用的结果可能乱序返回，只按唯一 ID 配对；重复或缺失 ID 的记录原样保留。
         var calls = messages.Where(message => message.ToolName is not null && !string.IsNullOrWhiteSpace(message.ToolCallId))
             .ToLookup(message => message.ToolCallId!, StringComparer.Ordinal);
@@ -49,14 +46,14 @@ public static class SessionMessageViewBuilder
             }
             else
             {
-                views.Add(BuildOne(message, index, isCodexStyleSession));
+                views.Add(BuildOne(message, index, providerId));
             }
         }
 
         return views;
     }
 
-    private static SessionMessageView BuildOne(SessionMessage message, int index, bool isCodexStyleSession)
+    private static SessionMessageView BuildOne(SessionMessage message, int index, string? providerId)
     {
         var timestampText = message.Timestamp.HasValue
             ? message.Timestamp.Value.ToString(TimestampFormat)
@@ -91,8 +88,15 @@ public static class SessionMessageViewBuilder
             };
         }
 
-        if (isCodexStyleSession && index == 0 &&
-            string.Equals(message.Role, "developer", StringComparison.OrdinalIgnoreCase))
+        // Codex 与 Grok 的首条 developer 消息是系统指令,折叠显示;Claude 会话没有这个约定。
+        var isCodexStyleSession = SessionService.IsCodex(providerId) || SessionService.IsGrok(providerId);
+        // Codex 的多代理角色指令可能不在首条，按完整标签块识别，带图片的消息仍直接显示。
+        var content = message.Content.AsSpan().Trim();
+        if (string.Equals(message.Role, "developer", StringComparison.OrdinalIgnoreCase) &&
+            ((isCodexStyleSession && index == 0) ||
+             (SessionService.IsCodex(providerId) && message.ImageDataUrls.Count == 0 &&
+              content.StartsWith("<multi_agent_role>", StringComparison.Ordinal) &&
+              content.EndsWith("</multi_agent_role>", StringComparison.Ordinal))))
         {
             return NewCollapsed("developer", message.Content, timestampText);
         }

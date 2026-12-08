@@ -128,6 +128,11 @@ WPF 与 Avalonia 的会话详情 SHALL 在点击会话 UUID 时打开 `SourcePat
 - **WHEN** 渲染 role=tool 的消息
 - **THEN** 默认折叠显示，点击可展开查看内容
 
+#### Scenario: Codex 多代理角色指令默认折叠
+- **WHEN** WPF 或 Avalonia 渲染 Codex 的 role=developer 消息，消息不含图片，正文去除首尾空白后由完整的 `<multi_agent_role>...</multi_agent_role>` 标签包裹
+- **THEN** 无论该消息位于会话文件的第几行，均以 developer 标题默认折叠，点击可展开查看完整正文，并保留时间
+- **AND** 首条 developer 消息的已有折叠规则保持不变，其他角色、提供商、非完整标签块和带图片消息保持原有显示方式
+
 #### Scenario: 错误消息样式
 - **WHEN** WPF 或 Avalonia 渲染 role=error 的消息，包括 Codex 任务完成事件中的错误
 - **THEN** 在原消息位置直接显示红色错误文字，并保留完整错误正文和发生时间
