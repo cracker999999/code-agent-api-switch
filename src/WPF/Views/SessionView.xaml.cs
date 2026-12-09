@@ -694,10 +694,10 @@ public partial class SessionView : System.Windows.Controls.UserControl
         document.FontFamily = FontFamily;
         document.Foreground = CreateBrush("#1A2332");
         document.PagePadding = new Thickness(0);
-        WrapCodeEditorsWithRoundedBorder(document);
+        WrapCodeEditorsWithRoundedBorder(document, content);
 
         // 使用只读富文本框保留选择、复制，并让外层会话面板负责纵向滚动。
-        return new System.Windows.Controls.RichTextBox
+        var textBox = new System.Windows.Controls.RichTextBox
         {
             Document = document,
             IsReadOnly = true,
@@ -710,11 +710,39 @@ public partial class SessionView : System.Windows.Controls.UserControl
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto
         };
+        textBox.ContextMenu = new System.Windows.Controls.ContextMenu
+        {
+            Items =
+            {
+                new System.Windows.Controls.MenuItem { Header = "复制", Command = System.Windows.Input.ApplicationCommands.Copy, CommandTarget = textBox },
+                new System.Windows.Controls.MenuItem { Header = "全选", Command = System.Windows.Input.ApplicationCommands.SelectAll, CommandTarget = textBox },
+                new Separator(),
+                CreateCopyMarkdownMenuItem(content)
+            }
+        };
+        return textBox;
+    }
+
+    private System.Windows.Controls.MenuItem CreateCopyMarkdownMenuItem(string content)
+    {
+        var menuItem = new System.Windows.Controls.MenuItem { Header = "复制原始markdown" };
+        menuItem.Click += (_, _) =>
+        {
+            try
+            {
+                System.Windows.Clipboard.SetText(content);
+            }
+            catch (Exception ex)
+            {
+                DialogService.ShowError(OwnerWindow, "错误", $"复制失败：{ex.Message}");
+            }
+        };
+        return menuItem;
     }
 
     // MdXaml 生成的 AvalonEdit TextEditor 默认无圆角，外包一层纯静态 Border 实现圆角纯白代码块。
     // WPF FlowDocument 的所有元素共享同一个 TextContainer 版本号，必须先收集再修改，禁止在枚举中改动 Child。
-    private static void WrapCodeEditorsWithRoundedBorder(System.Windows.Documents.FlowDocument document)
+    private void WrapCodeEditorsWithRoundedBorder(System.Windows.Documents.FlowDocument document, string content)
     {
         var containers = new List<System.Windows.Documents.BlockUIContainer>();
         CollectCodeEditorContainers(document.Blocks, containers);
@@ -726,6 +754,9 @@ public partial class SessionView : System.Windows.Controls.UserControl
                 continue;
             }
 
+            // 代码块使用独立菜单，追加整条回复的原文复制，保留原有代码复制和全选。
+            editor.ContextMenu.Items.Add(new Separator());
+            editor.ContextMenu.Items.Add(CreateCopyMarkdownMenuItem(content));
             container.Child = null;
             editor.BorderThickness = new Thickness(0);
             editor.Margin = new Thickness(0);

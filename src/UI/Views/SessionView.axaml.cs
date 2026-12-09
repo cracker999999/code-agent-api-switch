@@ -633,6 +633,15 @@ public partial class SessionView : UserControl
             SelectionEnabled = true,
             Markdown = content
         };
+        var copyMarkdownMenuItem = new MenuItem { Header = "复制原始markdown" };
+        copyMarkdownMenuItem.Click += async (_, _) =>
+        {
+            if (OwnerWindow is { } owner)
+            {
+                await ClipboardService.CopyTextAsync(owner, content);
+            }
+        };
+        viewer.ContextMenu = new ContextMenu { Items = { copyMarkdownMenuItem } };
         TextElement.SetFontSize(viewer, 13);
         TextElement.SetForeground(viewer, CreateBrush("#1A2332"));
         return viewer;
