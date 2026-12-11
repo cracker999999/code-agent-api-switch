@@ -38,6 +38,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _providerAutoScrollTimer;
     private readonly SearchDebouncer _searchDebouncer;
     private readonly ProviderDragController _providerDragController;
+    private ModelSearchPanel? _modelSearchPanel;
     private bool _initialProvidersLoaded;
 
     private WorkspacePage _currentPage = WorkspacePage.Providers;
@@ -142,6 +143,8 @@ public partial class MainWindow : Window
 
         CloseDrawer();
         DisposeSubPage();
+        _modelSearchPanel?.DisposeView();
+        _modelSearchPanel = null;
         base.OnClosing(e);
     }
 
@@ -154,7 +157,7 @@ public partial class MainWindow : Window
         }
     }
 
-    // ==================== 左侧导轨与单窗切页 ====================
+    // ==================== 左侧导轨与单窗切页（模型页保留查询状态） ====================
 
     private void RailProvidersButton_Click(object? sender, RoutedEventArgs e) => SwitchPage(WorkspacePage.Providers);
     private void RailSessionsButton_Click(object? sender, RoutedEventArgs e) => SwitchPage(WorkspacePage.Sessions);
@@ -170,7 +173,16 @@ public partial class MainWindow : Window
         }
 
         CloseDrawer();
-        DisposeSubPage();
+        // 模型页切走时保留实例，返回时继续显示已完成或正在进行的查询。
+        if (targetPage != WorkspacePage.Models && SubPageHost.Content is ModelSearchPanel modelSearchPanel)
+        {
+            _modelSearchPanel = modelSearchPanel;
+            SubPageHost.Content = null;
+        }
+        else
+        {
+            DisposeSubPage();
+        }
 
         _currentPage = targetPage;
         UpdateRailSelection();
@@ -199,8 +211,10 @@ public partial class MainWindow : Window
                 break;
             case WorkspacePage.Models:
                 Title = "APISwitch · 查找模型";
-                var allToolProviders = Enumerable.Range(0, 3).SelectMany(_databaseService.GetProviders).ToList();
-                SubPageHost.Content = new ModelSearchPanel(allToolProviders, new ModelDiscoveryService(_apiTestService));
+                _modelSearchPanel ??= new ModelSearchPanel(
+                    Enumerable.Range(0, 3).SelectMany(_databaseService.GetProviders).ToList(),
+                    new ModelDiscoveryService(_apiTestService));
+                SubPageHost.Content = _modelSearchPanel;
                 break;
             case WorkspacePage.Settings:
                 Title = "APISwitch · 设置";
@@ -225,6 +239,10 @@ public partial class MainWindow : Window
                 break;
             case ModelSearchPanel modelSearchPanel:
                 modelSearchPanel.DisposeView();
+                if (ReferenceEquals(_modelSearchPanel, modelSearchPanel))
+                {
+                    _modelSearchPanel = null;
+                }
                 break;
             case SettingsPanel settingsPanel:
                 settingsPanel.DisposeView();
@@ -363,6 +381,16 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void HeroModelButton_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_activeProvider is null || string.IsNullOrWhiteSpace(_activeProvider.TestModelDisplay))
+        {
+            return;
+        }
+
+        await ClipboardService.CopyTextAsync(this, _activeProvider.TestModelDisplay);
+    }
+
     private void HeroTestButton_Click(object? sender, RoutedEventArgs e)
     {
         if (_activeProvider is not null)
@@ -406,6 +434,17 @@ public partial class MainWindow : Window
         {
             OpenProviderBaseUrl(provider);
         }
+    }
+
+    private async void ModelNameButton_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Control { DataContext: Provider provider } ||
+            string.IsNullOrWhiteSpace(provider.TestModelDisplay))
+        {
+            return;
+        }
+
+        await ClipboardService.CopyTextAsync(this, provider.TestModelDisplay);
     }
 
     private void OpenProviderBaseUrl(Provider provider)
@@ -932,7 +971,7 @@ public partial class MainWindow : Window
         ActiveHeroCard.IsVisible = true;
         HeroNameTextBlock.Text = _activeProvider.Name;
         HeroBaseUrlButton.Content = _activeProvider.BaseUrl;
-        HeroModelTextBlock.Text = _activeProvider.TestModelDisplay;
+        HeroModelButton.Content = _activeProvider.TestModelDisplay;
 
         HeroAdapterText.Text = _activeProvider.AdapterDisplay;
         HeroAdapterBadge.IsVisible = _activeProvider.UsesProxy;

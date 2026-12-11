@@ -46,6 +46,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _providerAutoScrollTimer;
     private readonly SearchDebouncer _searchDebouncer;
     private readonly ProviderDragController _providerDragController;
+    private ModelSearchPanel? _modelSearchPanel;
 
     private WorkspacePage _currentPage = WorkspacePage.Providers;
     private int _currentToolType;
@@ -110,6 +111,8 @@ public partial class MainWindow : Window
 
         CloseDrawer();
         DisposeSubPage();
+        _modelSearchPanel?.DisposeView();
+        _modelSearchPanel = null;
         base.OnClosing(e);
     }
 
@@ -122,7 +125,7 @@ public partial class MainWindow : Window
         }
     }
 
-    // ==================== 左侧导轨与单窗切页（按需创建 / 切走即释放） ====================
+    // ==================== 左侧导轨与单窗切页（按需创建，模型页保留查询状态） ====================
 
     private void RailProvidersButton_Click(object sender, RoutedEventArgs e) => SwitchPage(WorkspacePage.Providers);
     private void RailSessionsButton_Click(object sender, RoutedEventArgs e) => SwitchPage(WorkspacePage.Sessions);
@@ -150,7 +153,16 @@ public partial class MainWindow : Window
         }
 
         CloseDrawer();
-        DisposeSubPage();
+        // 模型页切走时保留实例，返回时继续显示已完成或正在进行的查询。
+        if (targetPage != WorkspacePage.Models && SubPageHost.Content is ModelSearchPanel modelSearchPanel)
+        {
+            _modelSearchPanel = modelSearchPanel;
+            SubPageHost.Content = null;
+        }
+        else
+        {
+            DisposeSubPage();
+        }
 
         _currentPage = targetPage;
         UpdateRailSelection();
@@ -179,8 +191,10 @@ public partial class MainWindow : Window
                 break;
             case WorkspacePage.Models:
                 Title = "APISwitch · 查找模型";
-                var allToolProviders = Enumerable.Range(0, 3).SelectMany(_databaseService.GetProviders).ToList();
-                SubPageHost.Content = new ModelSearchPanel(allToolProviders, new ModelDiscoveryService(_apiTestService));
+                _modelSearchPanel ??= new ModelSearchPanel(
+                    Enumerable.Range(0, 3).SelectMany(_databaseService.GetProviders).ToList(),
+                    new ModelDiscoveryService(_apiTestService));
+                SubPageHost.Content = _modelSearchPanel;
                 break;
             case WorkspacePage.Settings:
                 Title = "APISwitch · 设置";
@@ -205,6 +219,10 @@ public partial class MainWindow : Window
                 break;
             case ModelSearchPanel modelSearchPanel:
                 modelSearchPanel.DisposeView();
+                if (ReferenceEquals(_modelSearchPanel, modelSearchPanel))
+                {
+                    _modelSearchPanel = null;
+                }
                 break;
             case SettingsPanel settingsPanel:
                 settingsPanel.DisposeView();
@@ -343,6 +361,23 @@ public partial class MainWindow : Window
         }
     }
 
+    private void HeroModelHyperlink_Click(object sender, RoutedEventArgs e)
+    {
+        if (_activeProvider is null || string.IsNullOrWhiteSpace(_activeProvider.TestModelDisplay))
+        {
+            return;
+        }
+
+        try
+        {
+            System.Windows.Clipboard.SetText(_activeProvider.TestModelDisplay);
+        }
+        catch (Exception ex)
+        {
+            DialogService.ShowError(this, "错误", $"复制失败：{ex.Message}");
+        }
+    }
+
     private void HeroTestButton_Click(object sender, RoutedEventArgs e)
     {
         if (_activeProvider is not null)
@@ -391,6 +426,24 @@ public partial class MainWindow : Window
         if (sender is Hyperlink { DataContext: Provider provider })
         {
             OpenProviderBaseUrl(provider);
+        }
+    }
+
+    private void ModelNameHyperlink_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Hyperlink { DataContext: Provider provider } ||
+            string.IsNullOrWhiteSpace(provider.TestModelDisplay))
+        {
+            return;
+        }
+
+        try
+        {
+            System.Windows.Clipboard.SetText(provider.TestModelDisplay);
+        }
+        catch (Exception ex)
+        {
+            DialogService.ShowError(this, "错误", $"复制失败：{ex.Message}");
         }
     }
 

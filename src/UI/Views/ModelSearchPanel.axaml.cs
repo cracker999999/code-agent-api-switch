@@ -46,6 +46,19 @@ public partial class ModelSearchPanel : UserControl
         }
     }
 
+    private void ModelIdTextBox_TextChanged(object? sender, TextChangedEventArgs e)
+    {
+        if (!string.IsNullOrWhiteSpace(ModelIdTextBox.Text))
+        {
+            return;
+        }
+
+        _matches.Clear();
+        ErrorsTextBox.Text = string.Empty;
+        ErrorsContainer.IsVisible = false;
+        ProgressTextBlock.Text = _providers.Count == 0 ? "暂无供应商" : $"共 {_providers.Count} 个供应商";
+    }
+
     private async void SearchButton_Click(object? sender, RoutedEventArgs e)
     {
         if (_modelDiscoveryService is null)

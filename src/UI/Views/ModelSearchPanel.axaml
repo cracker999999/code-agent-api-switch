@@ -9,6 +9,7 @@
                Classes="air-input"
                Padding="6,0,10,0"
                Watermark="输入模型 ID 关键字..."
+               TextChanged="ModelIdTextBox_TextChanged"
                KeyDown="ModelIdTextBox_KeyDown"
                AutomationProperties.Name="模型 ID">
         <TextBox.InnerLeftContent>

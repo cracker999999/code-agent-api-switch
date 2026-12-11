@@ -474,10 +474,14 @@
                                         Padding="7,1.5"
                                         Margin="10,0,0,0"
                                         VerticalAlignment="Center">
-                                    <TextBlock x:Name="HeroModelTextBlock"
-                                               FontFamily="Consolas"
-                                               FontSize="11"
-                                               Foreground="{StaticResource HeroTitleBrush}" />
+                                    <TextBlock FontSize="11" FontFamily="Consolas">
+                                        <Hyperlink x:Name="HeroModelLink"
+                                                   Foreground="{StaticResource HeroTitleBrush}"
+                                                   TextDecorations="{x:Null}"
+                                                   Click="HeroModelHyperlink_Click">
+                                            <Run x:Name="HeroModelTextBlock" />
+                                        </Hyperlink>
+                                    </TextBlock>
                                 </Border>
                             </StackPanel>
                         </StackPanel>
@@ -625,10 +629,14 @@
                                                         Padding="7,1"
                                                         Margin="8,0,0,0"
                                                         VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding TestModelDisplay}"
-                                                               FontFamily="Consolas"
-                                                               Foreground="{StaticResource TextSecondaryBrush}"
-                                                               FontSize="11" />
+                                                    <TextBlock FontFamily="Consolas"
+                                                               FontSize="11">
+                                                        <Hyperlink Foreground="{StaticResource TextSecondaryBrush}"
+                                                                   TextDecorations="{x:Null}"
+                                                                   Click="ModelNameHyperlink_Click">
+                                                            <Run Text="{Binding TestModelDisplay}" />
+                                                        </Hyperlink>
+                                                    </TextBlock>
                                                 </Border>
                                             </StackPanel>
                                         </StackPanel>

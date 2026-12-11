@@ -305,10 +305,12 @@
                         CornerRadius="5"
                         Padding="7,1.5"
                         VerticalAlignment="Center">
-                  <TextBlock x:Name="HeroModelTextBlock"
-                             FontFamily="Consolas, Menlo, monospace"
-                             FontSize="11"
-                             Foreground="{StaticResource HeroTitleBrush}" />
+                  <Button x:Name="HeroModelButton"
+                          Classes="link-button"
+                          FontFamily="Consolas, Menlo, monospace"
+                          FontSize="11"
+                          Foreground="{StaticResource HeroTitleBrush}"
+                          Click="HeroModelButton_Click" />
                 </Border>
               </StackPanel>
             </StackPanel>
@@ -450,10 +452,10 @@
                                 CornerRadius="5"
                                 Padding="7,1"
                                 VerticalAlignment="Center">
-                          <TextBlock Text="{Binding TestModelDisplay}"
-                                     FontFamily="Consolas, Menlo, monospace"
-                                     Foreground="{StaticResource TextSecondaryBrush}"
-                                     FontSize="11" />
+                          <Button Classes="link-button"
+                                  FontSize="11"
+                                  Click="ModelNameButton_Click"
+                                  Content="{Binding TestModelDisplay}" />
                         </Border>
                       </StackPanel>
                     </StackPanel>

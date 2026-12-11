@@ -19,6 +19,7 @@
             <TextBox x:Name="ModelIdTextBox"
                      Style="{StaticResource SearchTextBoxStyle}"
                      Tag="输入模型 ID 关键字..."
+                     TextChanged="ModelIdTextBox_TextChanged"
                      KeyDown="ModelIdTextBox_KeyDown"
                      AutomationProperties.Name="模型 ID" />
             <Button x:Name="SearchButton"
