@@ -6,6 +6,8 @@ public class SessionMessage
 
     public string Content { get; set; } = string.Empty;
 
+    internal bool IsPonytailInstruction { get; set; }
+
     public List<string> ImageDataUrls { get; set; } = new();
 
     public List<SessionPlanStep>? Plan { get; set; }

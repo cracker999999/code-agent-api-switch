@@ -245,7 +245,7 @@ public partial class SessionView : System.Windows.Controls.UserControl
     private void MessagesScrollViewer_PreviewMouseWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
     {
         var scrollViewer = FindDescendantScrollViewer(MessagesListControl);
-        ApplyScaledWheel(scrollViewer, e, 2.0, ref _messagesWheelStepRemainder);
+        ApplyScaledWheel(scrollViewer, e, 0.2, ref _messagesWheelStepRemainder);
     }
 
     private async void CleanSessionButton_Click(object sender, RoutedEventArgs e)

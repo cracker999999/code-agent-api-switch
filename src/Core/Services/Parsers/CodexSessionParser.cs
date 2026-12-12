@@ -326,6 +326,12 @@ public class CodexSessionParser : BaseSessionParser, ISessionParser
         if (string.Equals(payloadType, "message", StringComparison.OrdinalIgnoreCase))
         {
             message.Role = JsonFieldExtractor.TryGetString(payload, "role", out var parsedRole) ? parsedRole : "assistant";
+            // 合并正文会丢失首项类型和前导空白，必须直接检查原始 content[0]。
+            message.IsPonytailInstruction = string.Equals(message.Role, "developer", StringComparison.OrdinalIgnoreCase) &&
+                JsonFieldExtractor.TryGetProperty(payload, "content", out var parts) &&
+                parts.ValueKind == JsonValueKind.Array && parts.GetArrayLength() > 0 &&
+                TryExtractInputText(parts[0], out var firstText) &&
+                firstText.StartsWith("PONYTAIL MODE ACTIVE", StringComparison.Ordinal);
             TryExtractMessageContent(payload, out var content, out var imageDataUrls);
             message.Content = content;
             message.ImageDataUrls = imageDataUrls;

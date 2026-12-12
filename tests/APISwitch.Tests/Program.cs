@@ -80,6 +80,7 @@ internal static class Program
             ClaudeHeadersApplyToScanAndDetails();
             CodexToolCallsStayPaired();
             CodexMultiAgentRoleDefaultsToCollapsed();
+            CodexPonytailDefaultsToCollapsed();
             CodexExecTitlesDescribeCalls();
             CodexExecPlansIgnoreExamples();
             UnmatchedToolCallsStayVisible();
@@ -432,6 +433,33 @@ internal static class Program
                    bubble.ImageDataUrls.SequenceEqual(message.ImageDataUrls),
                    "普通消息、非 developer、非完整标签块和图片消息应继续直接显示。");
         }
+    }
+
+    private static void CodexPonytailDefaultsToCollapsed()
+    {
+        var messages = LoadTestMessages(new CodexSessionParser(), $$$"""
+            {"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"PONYTAIL MODE ACTIVE"}]}}
+            {"type":"response_item","timestamp":"2026-12-09T06:00:17.502Z","payload":{"type":"message","role":"developer","content":[{"type":"input_text","text":"PONYTAIL MODE ACTIVE — level: full\n正文"}]}}
+            {"type":"response_item","payload":{"type":"message","role":"developer","content":[{"type":"input_text","text":"引用：PONYTAIL MODE ACTIVE"}]}}
+            {"type":"response_item","payload":{"type":"message","role":"developer","content":[{"type":"output_text","text":"PONYTAIL MODE ACTIVE"}]}}
+            {"type":"response_item","payload":{"type":"message","role":"developer","content":[{"type":"input_text","text":" "},{"type":"input_text","text":"PONYTAIL MODE ACTIVE"}]}}
+            {"type":"response_item","payload":{"type":"message","role":"developer","content":[{"type":"input_text","text":"PONYTAIL MODE ACTIVE"},{"type":"input_image","image_url":"{{{PixelImage}}}"}]}}
+            {"type":"response_item","payload":{"type":"message","role":"developer","content":[{"type":"input_text","text":"PONYTAIL MODE ACTIVE"},{"type":"input_text","text":"补充指令"}]}}
+            """);
+        var views = SessionMessageViewBuilder.Build("codex", messages);
+        Assert(views.Count == 7 && views[0] is BubbleMessageView && views.Skip(2).Take(4).All(view => view is BubbleMessageView),
+               "用户消息、引用、非首项 input_text 和带图片消息不应折叠。");
+        foreach (var index in new[] { 1, 6 })
+        {
+            Assert(views[index] is CollapsedMessageView { Title: "developer", IsExpanded: false } &&
+                   views[index].Content == messages[index].Content &&
+                   views[index].TimestampText == messages[index].Timestamp!.Value.ToString("yyyy/M/d HH:mm:ss"),
+                   "每次出现的 Ponytail 指令都应默认折叠，保留完整正文和时间。");
+        }
+
+        Assert(SessionMessageViewBuilder.Build("grok", messages).All(view => view is BubbleMessageView) &&
+               SessionMessageViewBuilder.Build("claude", messages).All(view => view is BubbleMessageView),
+               "Ponytail 折叠规则仅适用于 Codex。");
     }
 
     private static void CodexExecTitlesDescribeCalls()

@@ -133,6 +133,11 @@ WPF 与 Avalonia 的会话详情 SHALL 在点击会话 UUID 时打开 `SourcePat
 - **THEN** 无论该消息位于会话文件的第几行，均以 developer 标题默认折叠，点击可展开查看完整正文，并保留时间
 - **AND** 首条 developer 消息的已有折叠规则保持不变，其他角色、提供商、非完整标签块和带图片消息保持原有显示方式
 
+#### Scenario: Codex Ponytail 指令默认折叠
+- **WHEN** WPF 或 Avalonia 渲染不含图片的 Codex `developer` 消息，且 `content[0]` 的类型为 `input_text`、`text` 以 `PONYTAIL MODE ACTIVE` 开头
+- **THEN** 每次出现均以 `developer` 为标题默认折叠，保留时间，点击可展开查看完整正文
+- **AND** 仅在正文中间或后续项出现该前缀时，不触发此规则
+
 #### Scenario: 错误消息样式
 - **WHEN** WPF 或 Avalonia 渲染 role=error 的消息，包括 Codex 任务完成事件中的错误
 - **THEN** 在原消息位置直接显示红色错误文字，并保留完整错误正文和发生时间

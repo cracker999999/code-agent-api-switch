@@ -88,17 +88,20 @@ public static class SessionMessageViewBuilder
             };
         }
 
-        // Codex 与 Grok 的首条 developer 消息是系统指令,折叠显示;Claude 会话没有这个约定。
-        var isCodexStyleSession = SessionService.IsCodex(providerId) || SessionService.IsGrok(providerId);
-        // Codex 的多代理角色指令可能不在首条，按完整标签块识别，带图片的消息仍直接显示。
-        var content = message.Content.AsSpan().Trim();
-        if (string.Equals(message.Role, "developer", StringComparison.OrdinalIgnoreCase) &&
-            ((isCodexStyleSession && index == 0) ||
-             (SessionService.IsCodex(providerId) && message.ImageDataUrls.Count == 0 &&
-              content.StartsWith("<multi_agent_role>", StringComparison.Ordinal) &&
-              content.EndsWith("</multi_agent_role>", StringComparison.Ordinal))))
+        if (string.Equals(message.Role, "developer", StringComparison.OrdinalIgnoreCase))
         {
-            return NewCollapsed("developer", message.Content, timestampText);
+            // Codex 与 Grok 的首条 developer 消息是系统指令,折叠显示;Claude 会话没有这个约定。
+            var isCodex = SessionService.IsCodex(providerId);
+            var isFirstInstruction = index == 0 && (isCodex || SessionService.IsGrok(providerId));
+            // Codex 的多代理角色指令可能不在首条，按完整标签块识别，带图片的消息仍直接显示。
+            var content = message.Content.AsSpan().Trim();
+            var isMultiAgentRole = content.StartsWith("<multi_agent_role>", StringComparison.Ordinal) &&
+                                   content.EndsWith("</multi_agent_role>", StringComparison.Ordinal);
+            if (isFirstInstruction || (isCodex && message.ImageDataUrls.Count == 0 &&
+                                       (message.IsPonytailInstruction || isMultiAgentRole)))
+            {
+                return NewCollapsed("developer", message.Content, timestampText);
+            }
         }
 
         var isUser = string.Equals(message.Role, "user", StringComparison.OrdinalIgnoreCase);

@@ -526,7 +526,7 @@
                              TextChanged="SessionSearchTextBox_TextChanged" />
 
                     <Grid Grid.Row="2" Margin="10,0,10,10">
-                        <!-- 分组高度差异较大，使用物理像素滚动以固定滚动范围，避免滑块尺寸随容器实现过程变化。 -->
+                        <!-- 长会话按消息项虚拟化，避免像素滚动为计算总高度而递归创建整份详情控件。 -->
                         <ListBox x:Name="SessionListBox"
                                  Background="Transparent"
                                  BorderThickness="0"
@@ -732,7 +732,7 @@
                                   PreviewMouseWheel="MessagesScrollViewer_PreviewMouseWheel"
                                   VirtualizingPanel.IsVirtualizing="True"
                                   VirtualizingPanel.VirtualizationMode="Recycling"
-                                  VirtualizingPanel.ScrollUnit="Pixel"
+                                  VirtualizingPanel.ScrollUnit="Item"
                                   ScrollViewer.CanContentScroll="True">
                         <ItemsControl.Template>
                             <ControlTemplate TargetType="ItemsControl">
