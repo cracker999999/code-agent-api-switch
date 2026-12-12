@@ -84,6 +84,9 @@ internal static class Program
             CodexExecTitlesDescribeCalls();
             CodexExecPlansIgnoreExamples();
             UnmatchedToolCallsStayVisible();
+#if !AVALONIA
+            SessionDetailsScrollWithinLongMessages();
+#endif
             for (var iteration = 0; iteration < 3; iteration++)
             {
                 var references = OpenAndCloseSessionWindow();
@@ -566,6 +569,69 @@ internal static class Program
             File.Delete(path);
         }
     }
+
+#if !AVALONIA
+    private static void SessionDetailsScrollWithinLongMessages()
+    {
+        var (window, view) = CreateSessionHost("grok");
+        window.Show();
+        try
+        {
+            List<SessionMessage> messages =
+            [
+                new() { Role = "assistant", Content = "# 长回复\n\n" + string.Join("\n\n", Enumerable.Repeat("需要逐段阅读的内容，滚轮不应跳过整条回复。", 100)) }
+            ];
+            messages.AddRange(Enumerable.Range(0, 5_000).Select(index => new SessionMessage
+            {
+                Role = index % 20 == 0 ? "assistant" : "tool",
+                Content = index % 20 == 0 ? "## 回复\n\n" + new string('文', index % 7 * 500 + 50) : "工具结果"
+            }));
+            var items = GetControl<ItemsControl>(view, "MessagesListControl");
+            int CountRealized() => Enumerable.Range(0, items.Items.Count)
+                .Count(index => items.ItemContainerGenerator.ContainerFromIndex(index) is not null);
+
+            typeof(SessionView).GetMethod("RenderMessages", PrivateInstance)!.Invoke(view, [messages]);
+            window.UpdateLayout();
+            // 首轮布局即须测出真实高度，否则虚拟化会按 0 高一次创建全部消息。
+            Assert(CountRealized() < 200, $"首屏应仅创建可视区域附近的控件，实际 {CountRealized()} 个。");
+            PumpDispatcher();
+
+            var scroll = (ScrollViewer)items.Template.FindName("MessagesScrollViewer", items);
+            var content = (FrameworkElement)items.ItemContainerGenerator.ContainerFromIndex(0);
+            Assert(VirtualizingPanel.GetScrollUnit(items) == ScrollUnit.Pixel, "详情应按像素滚动。");
+            Assert(content.ActualHeight > scroll.ViewportHeight * 2, "测试回复必须高于两屏。");
+            var initialY = content.TranslatePoint(new Point(), scroll).Y;
+            var wheel = new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, -120)
+            {
+                RoutedEvent = System.Windows.Input.Mouse.PreviewMouseWheelEvent
+            };
+            items.RaiseEvent(wheel);
+            PumpDispatcher();
+            window.UpdateLayout();
+
+            var moved = initialY - content.TranslatePoint(new Point(), scroll).Y;
+            Assert(wheel.Handled && moved > 0 && moved < scroll.ActualHeight / 2,
+                $"滚动一格应只移动一小段文字，实际移动 {moved:F1}px。");
+            Assert(content.TranslatePoint(new Point(0, content.ActualHeight), scroll).Y > scroll.ViewportHeight,
+                "滚动一格后应仍可继续阅读同一条长回复。");
+
+            // 混合长回复和折叠工具，覆盖首尾跳转，防止像素虚拟化递归测量或恢复全量控件创建。
+            foreach (var position in new[] { 0.5, 1.0, 0.0, 0.75, 0.25 })
+            {
+                scroll.ScrollToVerticalOffset(scroll.ScrollableHeight * position);
+                PumpDispatcher();
+                window.UpdateLayout();
+                var realized = CountRealized();
+                Assert(realized > 0 && realized < 200, $"长会话应仅创建可视区域附近的控件，实际 {realized} 个。");
+            }
+            Console.WriteLine("PASS: 长回复单格滚动及 5001 条消息虚拟化。");
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+#endif
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static WeakReference[] OpenAndCloseSessionWindow(bool measureMemory = false)

@@ -38,6 +38,7 @@ public partial class SessionView : System.Windows.Controls.UserControl
     {
         _currentProviderId = SessionService.NormalizeProviderId(initialProviderId);
         InitializeComponent();
+        ((SessionMessageContentConverter)Resources["SessionMessageContentConverter"]).View = this;
 
         // 关键字变化后当前选中项可能已被过滤掉，先清空详情面板再刷新列表。
         _searchDebouncer = new SearchDebouncer(() =>
@@ -245,7 +246,7 @@ public partial class SessionView : System.Windows.Controls.UserControl
     private void MessagesScrollViewer_PreviewMouseWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
     {
         var scrollViewer = FindDescendantScrollViewer(MessagesListControl);
-        ApplyScaledWheel(scrollViewer, e, 0.2, ref _messagesWheelStepRemainder);
+        ApplyScaledWheel(scrollViewer, e, 2.0, ref _messagesWheelStepRemainder);
     }
 
     private async void CleanSessionButton_Click(object sender, RoutedEventArgs e)
@@ -1208,15 +1209,15 @@ public partial class SessionView : System.Windows.Controls.UserControl
 }
 
 // 在 Measure 阶段同步生成消息元素，确保 VirtualizingStackPanel 能测出真实高度、不会因 0 高而一次性实例化全部消息。
-internal sealed class SessionMessageContentConverter : IMultiValueConverter
+// 只绑定 DataContext：RelativeSource 查找祖先在新容器上会推迟到布局之后求值，首轮测量全为 0 高，
+// 像素滚动随后按真实高度反复递归重测，长会话会栈溢出。
+internal sealed class SessionMessageContentConverter : IValueConverter
 {
-    public object? Convert(object[] values, Type targetType, object parameter, System.Globalization.CultureInfo culture)
-    {
-        return values.Length == 2 && values[1] is SessionView view
-            ? view.CreateMessageItemContent(values[0])
-            : null;
-    }
+    public SessionView? View { get; set; }
 
-    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, System.Globalization.CultureInfo culture) =>
+    public object? Convert(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) =>
+        View!.CreateMessageItemContent(value);
+
+    public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) =>
         throw new NotSupportedException();
 }
