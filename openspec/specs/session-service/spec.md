@@ -129,6 +129,22 @@ TBD - created by archiving change session-management. Update Purpose after archi
 - **WHEN** 遇到 `isMeta=true` 的条目
 - **THEN** 跳过该条目，不作为消息处理
 
+#### Scenario: 过滤独立 local-command-stdout 消息
+- **WHEN** 加载 Claude 会话详情，user 消息不含图片，正文除首尾空白外仅包含一个完整的 `<local-command-stdout>…</local-command-stdout>` 块
+- **THEN** 不将该消息加入详情消息流，保留前后消息及其顺序，不修改原始会话文件
+
+#### Scenario: 保留 local-command-stdout 相关的正常消息
+- **WHEN** 标签块前后或多个标签块之间有正文、消息含图片、标签不完整，或消息角色不是 user
+- **THEN** 保留该消息的正文、图片、角色和原有顺序
+
+#### Scenario: 格式化独立斜杠命令消息
+- **WHEN** 加载 Claude 会话详情，user 消息不含图片，正文除首尾空白外仅由 `<command-name>`、`<command-message>` 和可选 `<command-args>` 标签块组成
+- **THEN** 将消息正文渲染为 `/命令 参数`（无参数时仅渲染 `/命令`），不修改原始会话文件
+
+#### Scenario: 保留命令标签相关的正常消息
+- **WHEN** 命令标签块前后有正文、消息含图片、标签结构不完整，或消息角色不是 user
+- **THEN** 保持原正文、图片、角色和顺序不变
+
 ### Requirement: JSONL 解析容错
 系统 SHALL 在解析失败时跳过该文件。
 

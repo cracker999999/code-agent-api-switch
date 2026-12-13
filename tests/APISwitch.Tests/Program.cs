@@ -78,6 +78,8 @@ internal static class Program
             PlanCardsPreserveStepStates();
             ClaudeToolCallsStayPaired();
             ClaudeHeadersApplyToScanAndDetails();
+            ClaudeLocalCommandStdoutIsFiltered();
+            ClaudeLocalCommandTagsAreFormatted();
             CodexToolCallsStayPaired();
             CodexMultiAgentRoleDefaultsToCollapsed();
             CodexPonytailDefaultsToCollapsed();
@@ -349,6 +351,59 @@ internal static class Program
         {
             File.Delete(path);
         }
+    }
+
+    private static void ClaudeLocalCommandStdoutIsFiltered()
+    {
+        var messages = LoadTestMessages(new ClaudeSessionParser(), $$$"""
+            {"type":"user","timestamp":"2026-12-13T10:00:44Z","message":{"role":"user","content":"<local-command-stdout>Set model to {{{"\\u" + "001b"}}}[1mgemini-4-neon{{{"\\u" + "001b"}}}[22m</local-command-stdout>"}}
+            {"type":"user","timestamp":"2026-12-13T10:00:45Z","message":{"role":"user","content":" \n<local-command-stdout></local-command-stdout>\n "}}
+            {"type":"user","timestamp":"2026-12-13T10:00:46Z","message":{"role":"user","content":[{"type":"text","text":"<local-command-stdout>第一行\n第二行</local-command-stdout>"}]}}
+            {"type":"user","timestamp":"2026-12-13T10:00:47Z","message":{"role":"user","content":"让 <local-command-stdout>...</local-command-stdout> 不渲染"}}
+            {"type":"user","timestamp":"2026-12-13T10:00:48Z","message":{"role":"user","content":"<local-command-stdout>a</local-command-stdout> 补充 <local-command-stdout>b</local-command-stdout>"}}
+            {"type":"user","timestamp":"2026-12-13T10:00:49Z","message":{"role":"user","content":"<local-command-stdout>未闭合"}}
+            {"type":"user","timestamp":"2026-12-13T10:00:50Z","message":{"role":"user","content":[{"type":"text","text":"<local-command-stdout>带图</local-command-stdout>"},{"type":"image","source":{"type":"base64","media_type":"image/png","data":"{{{PixelImage.Split(',')[1]}}}"}}]}}
+            {"type":"assistant","timestamp":"2026-12-13T10:00:51Z","message":{"role":"assistant","content":"<local-command-stdout>助手示例</local-command-stdout>"}}
+            {"type":"user","timestamp":"2026-12-13T10:00:52Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"cmd-1","content":"<local-command-stdout>工具输出</local-command-stdout>"}]}}
+            """);
+        var views = SessionMessageViewBuilder.Build("claude", messages);
+        Assert(messages.Count == 6 && views.Count == 6,
+               "仅应过滤独立的 Claude local-command-stdout user 消息，其余正常消息、带图消息、助手和工具消息应保留。");
+        Assert(messages[0].Content == "让 <local-command-stdout>...</local-command-stdout> 不渲染" &&
+               messages[1].Content == "<local-command-stdout>a</local-command-stdout> 补充 <local-command-stdout>b</local-command-stdout>" &&
+               messages[2].Content == "<local-command-stdout>未闭合" &&
+               messages[3].ImageDataUrls.SequenceEqual(new[] { PixelImage }) &&
+               messages[4].Role == "assistant" &&
+               messages[5].Role == "tool",
+               "保留的消息内容、图片、角色和顺序不得改变。");
+    }
+
+    private static void ClaudeLocalCommandTagsAreFormatted()
+    {
+        var messages = LoadTestMessages(new ClaudeSessionParser(), $$$"""
+            {"type":"user","timestamp":"2026-12-13T10:00:44Z","message":{"role":"user","content":"<command-name>/model</command-name>\n            <command-message>model</command-message>\n            <command-args>gemini-4-neon-cc-format</command-args>"}}
+            {"type":"user","timestamp":"2026-12-13T10:00:45Z","message":{"role":"user","content":"<command-name>/compact</command-name>\n            <command-message>compact</command-message>\n            <command-args></command-args>"}}
+            {"type":"user","timestamp":"2026-12-13T10:00:46Z","message":{"role":"user","content":"<command-message>model</command-message>\n<command-name>/model</command-name>\n<command-args>a < b</command-args>"}}
+            {"type":"user","timestamp":"2026-12-13T10:00:47Z","message":{"role":"user","content":"<command-name></command-name>\n<command-message>model</command-message>\n<command-args>fallback</command-args>"}}
+            {"type":"user","timestamp":"2026-12-13T10:00:48Z","message":{"role":"user","content":"说明\n<command-name>/model</command-name>\n<command-message>model</command-message>\n<command-args>gemini-4-neon-cc-format</command-args>"}}
+            {"type":"user","timestamp":"2026-12-13T10:00:49Z","message":{"role":"user","content":"<command-name>/model</command-name><command-message>model</command-message><command-args>a</command-args> 补充 <command-args>b</command-args>"}}
+            {"type":"user","timestamp":"2026-12-13T10:00:50Z","message":{"role":"user","content":[{"type":"text","text":"<command-name>/model</command-name><command-message>model</command-message><command-args>img</command-args>"},{"type":"image","source":{"type":"base64","media_type":"image/png","data":"{{{PixelImage.Split(',')[1]}}}"}}]}}
+            {"type":"assistant","timestamp":"2026-12-13T10:00:51Z","message":{"role":"assistant","content":"<command-name>/model</command-name><command-message>model</command-message><command-args>assistant</command-args>"}}
+            {"type":"user","timestamp":"2026-12-13T10:00:52Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"cmd-2","content":"<command-name>/model</command-name><command-message>model</command-message><command-args>tool</command-args>"}]}}
+            """);
+        var views = SessionMessageViewBuilder.Build("claude", messages);
+        Assert(messages.Count == 9 && views.Count == 9, "格式化命令消息不得增删消息数量。");
+        Assert(views[0].Content == "/model gemini-4-neon-cc-format" &&
+               views[1].Content == "/compact" &&
+               views[2].Content == "/model a < b" &&
+               views[3].Content == "/model fallback",
+               "独立的 Claude 命令标签块应渲染为带斜杠的命令名和参数。");
+        Assert(views[4].Content.StartsWith("说明", StringComparison.Ordinal) &&
+               views[5].Content.Contains("补充", StringComparison.Ordinal) &&
+               views[6].Content.Contains("<command-name>", StringComparison.Ordinal) &&
+               views[7].Content.Contains("<command-name>", StringComparison.Ordinal) &&
+               views[8].Content.Contains("<command-name>", StringComparison.Ordinal),
+               "附带正文、重复块、带图、助手和工具消息应保持原文不变。");
     }
 
     private static void CodexToolCallsStayPaired()

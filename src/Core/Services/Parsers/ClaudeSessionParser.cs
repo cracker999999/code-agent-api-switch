@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using APISwitch.Models;
 
 namespace APISwitch.Services.Parsers;
@@ -11,6 +12,11 @@ public class ClaudeSessionParser : BaseSessionParser, ISessionParser
 {
     private const int HeadLineCount = 10;
     private const int TailLineCount = 30;
+
+    // 匹配 Claude 本地斜杠命令的独立完整标签块，支持 name/message 任意先后及可选 args，避免误匹配混有正文的普通消息。
+    private static readonly Regex LocalCommandBlockPattern = new(
+        @"^\s*(?:<command-name>(?<name>[^<]*)</command-name>\s*<command-message>(?<message>[^<]*)</command-message>|<command-message>(?<message>[^<]*)</command-message>\s*<command-name>(?<name>[^<]*)</command-name>)(?:\s*<command-args>(?<args>(?:(?!</command-args>).)*)</command-args>)?\s*$",
+        RegexOptions.Compiled | RegexOptions.Singleline);
 
     public SessionMeta? ParseSession(string filePath)
     {
@@ -132,7 +138,16 @@ public class ClaudeSessionParser : BaseSessionParser, ISessionParser
                 using var document = JsonDocument.Parse(line);
                 var root = document.RootElement;
 
-                messages.AddRange(ExtractMessages(root));
+                foreach (var message in ExtractMessages(root))
+                {
+                    if (IsStandaloneLocalCommandStdout(message))
+                    {
+                        continue;
+                    }
+
+                    FormatStandaloneLocalCommand(message);
+                    messages.Add(message);
+                }
             }
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
@@ -141,6 +156,58 @@ public class ClaudeSessionParser : BaseSessionParser, ISessionParser
         }
 
         return messages;
+    }
+
+    // 将独立的本地斜杠命令标签块格式化为 "/<command> <args>"，保留带正文、图片或其他角色的正常消息。
+    private static void FormatStandaloneLocalCommand(SessionMessage message)
+    {
+        if (message.ToolName is not null ||
+            message.ImageDataUrls.Count > 0 ||
+            !string.Equals(message.Role, "user", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        var trimmed = message.Content.AsSpan().Trim();
+        if (!trimmed.StartsWith("<command-", StringComparison.Ordinal) || !trimmed.EndsWith(">", StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        var match = LocalCommandBlockPattern.Match(message.Content);
+        if (!match.Success)
+        {
+            return;
+        }
+
+        var command = FirstNonEmpty(
+            match.Groups["name"].Value.Trim().TrimStart('/'),
+            match.Groups["message"].Value.Trim().TrimStart('/'));
+        if (command.Length == 0)
+        {
+            return;
+        }
+
+        var args = match.Groups["args"].Value.Trim();
+        message.Content = args.Length > 0 ? $"/{command} {args}" : $"/{command}";
+    }
+
+    // 本地斜杠命令输出以 user 角色写入且不带 isMeta；仅过滤独立完整标签块，保留带正文、图片或其他角色的正常消息。
+    private static bool IsStandaloneLocalCommandStdout(SessionMessage message)
+    {
+        if (message.ToolName is not null ||
+            message.ImageDataUrls.Count > 0 ||
+            !string.Equals(message.Role, "user", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        const string openTag = "<local-command-stdout>";
+        const string closeTag = "</local-command-stdout>";
+        var trimmed = message.Content.AsSpan().Trim();
+        return trimmed.StartsWith(openTag, StringComparison.Ordinal) &&
+               trimmed.EndsWith(closeTag, StringComparison.Ordinal) &&
+               trimmed.IndexOf(closeTag, StringComparison.Ordinal) == trimmed.Length - closeTag.Length;
     }
 
     private static IEnumerable<SessionMessage> ExtractMessages(JsonElement root)
