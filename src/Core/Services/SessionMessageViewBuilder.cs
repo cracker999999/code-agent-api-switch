@@ -199,9 +199,101 @@ public static class SessionMessageViewBuilder
             block is not ParagraphBlock paragraph ||
             paragraph.Inline?.Any(inline => inline is not (LiteralInline or LineBreakInline)) == true);
 
+    // 渲染前修正 MdXaml 1.27 与 Markdown.Avalonia 11.0.3 和 CommonMark 的差异；复制原文仍用未处理的正文。
+    public static string PrepareMarkdownForRendering(string content) =>
+        UnescapeDollarSigns(SplitEmphasisAroundCode(content));
+
+    // 两个库都先切出行内代码和链接，再在剩余片段里配对 **，强调里夹代码或链接时两侧各剩半个 ** 原样显示。
+    // 按 CommonMark 找到这类强调，在代码和链接两侧断开再接上：**a `c` b** 改为 **a** `c` **b**，代码本身不加粗。
+    private static string SplitEmphasisAroundCode(string content)
+    {
+        if (!content.Contains('`') && !content.Contains('['))
+        {
+            return content;
+        }
+
+        var builder = new StringBuilder(content);
+        // 只改写外层没有强调的强调，嵌套的在递归里处理，改写区间互不重叠；从后往前替换，前面的位置不受影响。
+        // ContainsParentOfType 会把节点自身算进去，所以从父节点开始查。
+        foreach (var emphasis in Markdown.Parse(content, MarkdownPipeline).Descendants<EmphasisInline>()
+                     .Where(emphasis => emphasis.Parent?.ContainsParentOfType<EmphasisInline>() == false &&
+                                        ContainsParsedFirst(emphasis))
+                     .OrderByDescending(emphasis => emphasis.Span.Start))
+        {
+            builder.Remove(emphasis.Span.Start, emphasis.Span.Length)
+                .Insert(emphasis.Span.Start, string.Concat(SplitEmphasis(content, emphasis)));
+        }
+
+        return builder.ToString();
+    }
+
+    // 两个库先于强调解析的行内元素：行内代码、链接和图片。
+    private static bool IsParsedFirst(Inline inline) => inline is CodeInline or LinkInline;
+
+    private static bool ContainsParsedFirst(EmphasisInline emphasis) =>
+        emphasis.Any(child => IsParsedFirst(child) || (child is EmphasisInline nested && ContainsParsedFirst(nested)));
+
+    // 返回交替的文字和断点 [文字, 断点, 文字, ...]，首尾都是文字；文字已补上本层及内层的分隔符。
+    private static List<string> SplitEmphasis(string content, EmphasisInline emphasis)
+    {
+        var delimiter = new string(emphasis.DelimiterChar, emphasis.DelimiterCount);
+        var segments = new List<string> { string.Empty };
+        var position = emphasis.Span.Start + delimiter.Length;
+        foreach (var child in emphasis)
+        {
+            // 子节点之间的源码只出现在换行后（引用的 "> "、续行缩进），并入前面的换行断点，避免被包进分隔符。
+            var gap = content[position..child.Span.Start];
+            if (segments.Count > 1 && segments[^1].Length == 0)
+            {
+                segments[^2] += gap;
+            }
+            else
+            {
+                segments[^1] += gap;
+            }
+
+            // 换行也作为断点，跨行强调按行分别包上分隔符。
+            if (IsParsedFirst(child) || child is LineBreakInline)
+            {
+                segments.Add(content.Substring(child.Span.Start, child.Span.Length));
+                segments.Add(string.Empty);
+            }
+            else if (child is EmphasisInline nested && ContainsParsedFirst(nested))
+            {
+                // 内层被断开时外层也要在同一处断开，内层首段并入当前文字。
+                var nestedSegments = SplitEmphasis(content, nested);
+                segments[^1] += nestedSegments[0];
+                segments.AddRange(nestedSegments.Skip(1));
+            }
+            else
+            {
+                segments[^1] += content.Substring(child.Span.Start, child.Span.Length);
+            }
+
+            position = child.Span.End + 1;
+        }
+
+        segments[^1] += content[position..(emphasis.Span.End + 1 - delimiter.Length)];
+
+        // 两个库不认紧贴空白的 **，空白移到分隔符外侧；纯空白段（如 **`c`** 的两侧）不加分隔符。
+        for (var index = 0; index < segments.Count; index += 2)
+        {
+            var text = segments[index];
+            var core = text.Trim();
+            if (core.Length > 0)
+            {
+                var leading = text.Length - text.TrimStart().Length;
+                var trailing = text.Length - text.TrimEnd().Length;
+                segments[index] = text[..leading] + delimiter + core + delimiter + text[^trailing..];
+            }
+        }
+
+        return segments;
+    }
+
     // MdXaml 1.27 与 Markdown.Avalonia 11.0.3 不识别 \$ 转义，会连反斜杠一起显示。
-    // 按 CommonMark 定位真正的转义再删除反斜杠，代码块、行内代码和 \\$ 保持原样；复制原文仍用未处理的正文。
-    public static string UnescapeDollarSigns(string content)
+    // 按 CommonMark 定位真正的转义再删除反斜杠，代码块、行内代码和 \\$ 保持原样。
+    private static string UnescapeDollarSigns(string content)
     {
         if (!content.Contains(@"\$", StringComparison.Ordinal))
         {

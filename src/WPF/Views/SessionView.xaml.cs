@@ -690,7 +690,7 @@ public partial class SessionView : System.Windows.Controls.UserControl
             HyperlinkCommand = new MarkdownLinkCommand(ex => DialogService.ShowError(
                 OwnerWindow, "错误", $"打开链接失败：{ex.Message}"))
         };
-        var document = _markdownEngine.Transform(SessionMessageViewBuilder.UnescapeDollarSigns(content));
+        var document = _markdownEngine.Transform(SessionMessageViewBuilder.PrepareMarkdownForRendering(content));
         document.FontSize = 13;
         document.FontFamily = FontFamily;
         document.Foreground = CreateBrush("#1A2332");

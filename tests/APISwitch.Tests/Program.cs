@@ -84,7 +84,7 @@ internal static class Program
             CodexExecTitlesDescribeCalls();
             CodexExecPlansIgnoreExamples();
             UnmatchedToolCallsStayVisible();
-            MarkdownDollarEscapesHideBackslash();
+            MarkdownRenderingMatchesCommonMark();
 #if !AVALONIA
             SessionDetailsScrollWithinLongMessages();
 #endif
@@ -557,10 +557,10 @@ internal static class Program
         }
     }
 
-    private static void MarkdownDollarEscapesHideBackslash()
+    private static void MarkdownRenderingMatchesCommonMark()
     {
         // 只删除 CommonMark 中生效的 \$ 转义，覆盖表格、嵌套容器和 CRLF；代码、\\$ 和其他转义原样交给渲染器。
-        (string Markdown, string Expected)[] cases =
+        (string Markdown, string Expected)[] dollarCases =
         [
             (@"**合计** \$176.67，\$\$x `\$y`", @"**合计** $176.67，$$x `\$y`"),
             ("| 成本 | 收益 |\r\n|---:|---:|\r\n| \\$176.67 | +\\$471.31 |", "| 成本 | 收益 |\r\n|---:|---:|\r\n| $176.67 | +$471.31 |"),
@@ -568,10 +568,21 @@ internal static class Program
             (@"\\$1 \* $2", @"\\$1 \* $2"),
             ("```sh\necho \\$HOME\n```\n\n    echo \\$PATH", "```sh\necho \\$HOME\n```\n\n    echo \\$PATH")
         ];
-        foreach (var (markdown, expected) in cases)
+        // 强调里夹代码或链接时在两侧断开，覆盖空白、纯代码、嵌套、删除线、跨行容器和表格；其他强调与代码里的 ** 不改。
+        (string Markdown, string Expected)[] emphasisCases =
+        [
+            ("只用 **30 分钟（`σ30`）**，不用 `σ5`", "只用 **30 分钟（**`σ30`**）**，不用 `σ5`"),
+            ("**≥ `p + 0.80×p×(1-p)`**（取消）、**`σ30`**", "**≥** `p + 0.80×p×(1-p)`（取消）、`σ30`"),
+            ("**见 [文档](https://example.com) 和 ![图](a.png)**", "**见** [文档](https://example.com) **和** ![图](a.png)"),
+            ("**a *b `c` d* e** ~~旧 `x`~~", "**a *b*** `c` ***d* e** ~~旧~~ `x`"),
+            ("> **a\r\n> `c` b**\n\n- **d\n  `e` f**", "> **a**\r\n> `c` **b**\n\n- **d**\n  `e` **f**"),
+            ("| **成本 `c`** | **21** |\n|---|---|\n| `**x**` | **y** |", "| **成本** `c` | **21** |\n|---|---|\n| `**x**` | **y** |"),
+            (@"**合计 `c` \$5**", "**合计** `c` **$5**")
+        ];
+        foreach (var (markdown, expected) in dollarCases.Concat(emphasisCases))
         {
-            var actual = SessionMessageViewBuilder.UnescapeDollarSigns(markdown);
-            Assert(actual == expected, $"\\$ 转义处理错误：{actual}");
+            var actual = SessionMessageViewBuilder.PrepareMarkdownForRendering(markdown);
+            Assert(actual == expected, $"Markdown 渲染前处理错误：{actual}");
         }
 
 #if !AVALONIA
@@ -579,10 +590,19 @@ internal static class Program
         window.Show();
         try
         {
-            var textBox = (RichTextBox)typeof(SessionView).GetMethod("CreateMarkdownElement", PrivateInstance)!
-                .Invoke(view, [cases[1].Markdown])!;
-            var text = new System.Windows.Documents.TextRange(textBox.Document.ContentStart, textBox.Document.ContentEnd).Text;
-            Assert(text.Contains("$176.67") && !text.Contains(@"\$"), $"表格中的金额不应显示转义反斜杠：{text}");
+            System.Windows.Documents.FlowDocument Render(string markdown) =>
+                ((RichTextBox)typeof(SessionView).GetMethod("CreateMarkdownElement", PrivateInstance)!.Invoke(view, [markdown])!).Document;
+            static string TextOf(System.Windows.Documents.TextElement element) =>
+                new System.Windows.Documents.TextRange(element.ContentStart, element.ContentEnd).Text;
+
+            var table = Render(dollarCases[1].Markdown);
+            var tableText = new System.Windows.Documents.TextRange(table.ContentStart, table.ContentEnd).Text;
+            Assert(tableText.Contains("$176.67") && !tableText.Contains(@"\$"), $"表格中的金额不应显示转义反斜杠：{tableText}");
+
+            var paragraph = (System.Windows.Documents.Paragraph)Render(emphasisCases[0].Markdown).Blocks.Single();
+            var bold = paragraph.Inlines.OfType<System.Windows.Documents.Bold>().Select(TextOf).ToArray();
+            Assert(!TextOf(paragraph).Contains('*') && bold.SequenceEqual(["30 分钟（", "）"]),
+                   $"强调里夹代码时应加粗两侧文字且不显示星号：{TextOf(paragraph)}");
         }
         finally
         {
