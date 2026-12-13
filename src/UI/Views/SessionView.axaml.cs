@@ -631,7 +631,7 @@ public partial class SessionView : UserControl
             },
             MarkdownStyle = Markdown.Avalonia.MarkdownStyle.GithubLike,
             SelectionEnabled = true,
-            Markdown = content
+            Markdown = SessionMessageViewBuilder.UnescapeDollarSigns(content)
         };
         var copyMarkdownMenuItem = new MenuItem { Header = "复制原始markdown" };
         copyMarkdownMenuItem.Click += async (_, _) =>

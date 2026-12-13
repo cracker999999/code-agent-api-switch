@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.RegularExpressions;
 using APISwitch.Models;
 using APISwitch.Services.Parsers;
@@ -197,6 +198,28 @@ public static class SessionMessageViewBuilder
         Markdown.Parse(content, MarkdownPipeline).Any(block =>
             block is not ParagraphBlock paragraph ||
             paragraph.Inline?.Any(inline => inline is not (LiteralInline or LineBreakInline)) == true);
+
+    // MdXaml 1.27 与 Markdown.Avalonia 11.0.3 不识别 \$ 转义，会连反斜杠一起显示。
+    // 按 CommonMark 定位真正的转义再删除反斜杠，代码块、行内代码和 \\$ 保持原样；复制原文仍用未处理的正文。
+    public static string UnescapeDollarSigns(string content)
+    {
+        if (!content.Contains(@"\$", StringComparison.Ordinal))
+        {
+            return content;
+        }
+
+        var builder = new StringBuilder(content);
+        // 从后往前删除，前面转义的位置不受影响。
+        foreach (var backslash in Markdown.Parse(content, MarkdownPipeline).Descendants<LiteralInline>()
+                     .Where(literal => literal.IsFirstCharacterEscaped && literal.Content.CurrentChar == '$')
+                     .Select(literal => literal.Span.Start)
+                     .OrderDescending())
+        {
+            builder.Remove(backslash, 1);
+        }
+
+        return builder.ToString();
+    }
 
     private static CollapsedMessageView NewCollapsed(string title, string content, string timestampText) => new()
     {

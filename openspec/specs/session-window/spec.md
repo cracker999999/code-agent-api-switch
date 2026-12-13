@@ -172,6 +172,7 @@ WPF 与 Avalonia 的会话详情 SHALL 渲染助手回复中的标题、强调�
 #### Scenario: Markdown 回复
 - **WHEN** role=assistant 的正文包含 Markdown 格式
 - **THEN** 使用富文本呈现格式，保留消息角色、时间和已有图片附件
+- **AND** 正文中的 `\$` 转义显示为 `$`，代码块与行内代码保持原样
 
 #### Scenario: 复制原始 Markdown
 - **WHEN** 用户在助手的 Markdown 回复正文或代码块上右键并点击“复制原始markdown”

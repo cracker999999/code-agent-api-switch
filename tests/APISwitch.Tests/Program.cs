@@ -84,6 +84,7 @@ internal static class Program
             CodexExecTitlesDescribeCalls();
             CodexExecPlansIgnoreExamples();
             UnmatchedToolCallsStayVisible();
+            MarkdownDollarEscapesHideBackslash();
 #if !AVALONIA
             SessionDetailsScrollWithinLongMessages();
 #endif
@@ -554,6 +555,40 @@ internal static class Program
             Assert(views.Where((_, index) => messages[index].ToolName is not null)
                 .All(view => view.Content.Contains("未找到对应结果")), "无法匹配的调用应说明缺少对应结果。");
         }
+    }
+
+    private static void MarkdownDollarEscapesHideBackslash()
+    {
+        // 只删除 CommonMark 中生效的 \$ 转义，覆盖表格、嵌套容器和 CRLF；代码、\\$ 和其他转义原样交给渲染器。
+        (string Markdown, string Expected)[] cases =
+        [
+            (@"**合计** \$176.67，\$\$x `\$y`", @"**合计** $176.67，$$x `\$y`"),
+            ("| 成本 | 收益 |\r\n|---:|---:|\r\n| \\$176.67 | +\\$471.31 |", "| 成本 | 收益 |\r\n|---:|---:|\r\n| $176.67 | +$471.31 |"),
+            ("- 成本 \\$1\n  > 引用 \\$2\n\n# 价格 [\\$3](https://example.com)", "- 成本 $1\n  > 引用 $2\n\n# 价格 [$3](https://example.com)"),
+            (@"\\$1 \* $2", @"\\$1 \* $2"),
+            ("```sh\necho \\$HOME\n```\n\n    echo \\$PATH", "```sh\necho \\$HOME\n```\n\n    echo \\$PATH")
+        ];
+        foreach (var (markdown, expected) in cases)
+        {
+            var actual = SessionMessageViewBuilder.UnescapeDollarSigns(markdown);
+            Assert(actual == expected, $"\\$ 转义处理错误：{actual}");
+        }
+
+#if !AVALONIA
+        var (window, view) = CreateSessionHost("grok");
+        window.Show();
+        try
+        {
+            var textBox = (RichTextBox)typeof(SessionView).GetMethod("CreateMarkdownElement", PrivateInstance)!
+                .Invoke(view, [cases[1].Markdown])!;
+            var text = new System.Windows.Documents.TextRange(textBox.Document.ContentStart, textBox.Document.ContentEnd).Text;
+            Assert(text.Contains("$176.67") && !text.Contains(@"\$"), $"表格中的金额不应显示转义反斜杠：{text}");
+        }
+        finally
+        {
+            window.Close();
+        }
+#endif
     }
 
     private static List<SessionMessage> LoadTestMessages(ISessionParser parser, string jsonl)
