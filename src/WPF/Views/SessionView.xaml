@@ -396,30 +396,111 @@
             </Setter>
         </Style>
 
+        <!-- 统一折叠箭头几何：收起朝右、展开朝下 -->
+        <StreamGeometry x:Key="ChevronRightGeometry" po:Freeze="True">M 3,1.5 L 7,5 L 3,8.5</StreamGeometry>
+        <StreamGeometry x:Key="ChevronDownGeometry" po:Freeze="True">M 1.5,3 L 5,7 L 8.5,3</StreamGeometry>
+
+        <!-- 覆盖 WPF 默认圆形边框 Expander，统一为裸细线箭头（作用于项目分组与右侧折叠消息） -->
+        <Style TargetType="Expander">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Expander">
+                        <DockPanel>
+                            <ToggleButton x:Name="HeaderSite"
+                                          DockPanel.Dock="Top"
+                                          IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                          Content="{TemplateBinding Header}"
+                                          ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                          FocusVisualStyle="{x:Null}"
+                                          Cursor="Hand">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="HeaderBorder"
+                                                Background="Transparent"
+                                                CornerRadius="6"
+                                                Padding="3,4,6,4">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <Path x:Name="ChevronPath"
+                                                      Data="{StaticResource ChevronRightGeometry}"
+                                                      Stroke="#8A97AA"
+                                                      StrokeThickness="1.5"
+                                                      StrokeStartLineCap="Round"
+                                                      StrokeEndLineCap="Round"
+                                                      StrokeLineJoin="Round"
+                                                      Width="10"
+                                                      Height="10"
+                                                      Margin="0,0,5,0"
+                                                      VerticalAlignment="Center" />
+                                                <ContentPresenter Grid.Column="1"
+                                                                  VerticalAlignment="Center"
+                                                                  RecognizesAccessKey="True" />
+                                            </Grid>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter TargetName="ChevronPath" Property="Data" Value="{StaticResource ChevronDownGeometry}" />
+                                            </Trigger>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="HeaderBorder" Property="Background" Value="{StaticResource LocalHoverBrush}" />
+                                                <Setter TargetName="ChevronPath" Property="Stroke" Value="#3166C4" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter x:Name="ExpandSite"
+                                              DockPanel.Dock="Bottom"
+                                              Visibility="Collapsed" />
+                        </DockPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsExpanded" Value="True">
+                                <Setter TargetName="ExpandSite" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="SubagentToggleButtonStyle" TargetType="ToggleButton">
             <Setter Property="Width" Value="18" />
             <Setter Property="Height" Value="18" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Foreground" Value="#8A97AA" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
             <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Content" Value="▶" />
-            <Setter Property="FontSize" Value="10" />
             <Setter Property="ToolTip" Value="展开或收起 subagent" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ToggleButton">
-                        <Border Background="Transparent">
-                            <ContentPresenter HorizontalAlignment="Center"
-                                              VerticalAlignment="Center" />
+                        <Border Background="Transparent" CornerRadius="4">
+                            <Path x:Name="ChevronPath"
+                                  Data="{StaticResource ChevronRightGeometry}"
+                                  Stroke="#8A97AA"
+                                  StrokeThickness="1.5"
+                                  StrokeStartLineCap="Round"
+                                  StrokeEndLineCap="Round"
+                                  StrokeLineJoin="Round"
+                                  Width="10"
+                                  Height="10"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Foreground" Value="#3166C4" />
-                            </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter Property="Content" Value="▼" />
+                                <Setter TargetName="ChevronPath" Property="Data" Value="{StaticResource ChevronDownGeometry}" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ChevronPath" Property="Stroke" Value="#3166C4" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -551,7 +632,6 @@
                                                                   Collapsed="GroupExpander_ExpandedChanged">
                                                             <Expander.Header>
                                                                 <TextBlock Text="{Binding Name}"
-                                                                           Margin="2,4,2,2"
                                                                            FontSize="11.5"
                                                                            FontWeight="SemiBold"
                                                                            Foreground="#8A97AA"

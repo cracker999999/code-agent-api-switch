@@ -32,6 +32,8 @@ public partial class SessionView : UserControl
     private int _allSubagentCount;
     private string _searchKeyword = string.Empty;
     private readonly SearchDebouncer _searchDebouncer;
+    private readonly Geometry _collapsedChevronGeometry;
+    private readonly Geometry _expandedChevronGeometry;
     private bool _isDisposed;
 
     public SessionView() : this(null)
@@ -42,6 +44,8 @@ public partial class SessionView : UserControl
     {
         _currentProviderId = SessionService.NormalizeProviderId(initialProviderId);
         InitializeComponent();
+        _collapsedChevronGeometry = (Geometry)Resources["ChevronRightGeometry"]!;
+        _expandedChevronGeometry = (Geometry)Resources["ChevronDownGeometry"]!;
         // 使用 FuncDataTemplate 在虚拟化面板 Measure 阶段同步生成真实控件，避免 0 高触发全量实例化。
         MessagesItemsControl.ItemTemplate = new FuncDataTemplate<object>((item, _) => CreateMessageItemControl(item));
 
@@ -685,39 +689,27 @@ public partial class SessionView : UserControl
             Spacing = 0
         };
 
-        var collapsedChevron = Geometry.Parse("M 1,2 L 6,7 L 11,2");
-        var expandedChevron = Geometry.Parse("M 1,7 L 6,2 L 11,7");
         var chevronPath = new global::Avalonia.Controls.Shapes.Path
         {
-            Data = collapsedChevron,
-            Stroke = CreateBrush("#8A97AA"),
-            StrokeThickness = 1.2,
-            Width = 14,
-            Height = 7,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            Stretch = Stretch.None
-        };
-
-        var chevronCircle = new Border
-        {
-            Width = 24,
-            Height = 24,
-            CornerRadius = new CornerRadius(4),
-            Background = Brushes.Transparent,
-            Child = chevronPath,
+            Data = _collapsedChevronGeometry,
+            StrokeThickness = 1.5,
+            StrokeLineCap = PenLineCap.Round,
+            StrokeJoin = PenLineJoin.Round,
+            Width = 10,
+            Height = 10,
+            Margin = new Thickness(0, 0, 5, 0),
             VerticalAlignment = VerticalAlignment.Center
         };
+        chevronPath.Classes.Add("chevron-icon");
 
-        var header = new Grid { Margin = new Thickness(0, 0, 0, 2) };
+        var header = new Grid();
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        header.Children.Add(chevronCircle);
+        header.Children.Add(chevronPath);
 
         var titleText = CreateSelectableTextElement(view.Title, 12, CreateBrush("#325484"), FontWeight.SemiBold);
-        titleText.Margin = new Thickness(6, 0, 0, 0);
         Grid.SetColumn(titleText, 1);
         header.Children.Add(titleText);
 
@@ -725,12 +717,11 @@ public partial class SessionView : UserControl
 
         var headerButton = new Border
         {
-            Background = Brushes.Transparent,
-            Padding = new Thickness(0),
             HorizontalAlignment = HorizontalAlignment.Left,
             Cursor = new Cursor(StandardCursorType.Hand),
             Child = header
         };
+        headerButton.Classes.Add("collapsed-msg-header");
 
         Border? contentBorder = null;
         void EnsureContent()
@@ -768,7 +759,7 @@ public partial class SessionView : UserControl
         // 未展开时不创建超长文本控件，避免首屏与窗口 resize 时参与布局。
         if (view.IsExpanded)
         {
-            chevronPath.Data = expandedChevron;
+            chevronPath.Data = _expandedChevronGeometry;
             EnsureContent();
         }
 
@@ -790,7 +781,7 @@ public partial class SessionView : UserControl
                 contentBorder.IsVisible = view.IsExpanded;
             }
 
-            chevronPath.Data = view.IsExpanded ? expandedChevron : collapsedChevron;
+            chevronPath.Data = view.IsExpanded ? _expandedChevronGeometry : _collapsedChevronGeometry;
         };
 
         return root;

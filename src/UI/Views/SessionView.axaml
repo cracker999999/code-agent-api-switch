@@ -5,6 +5,12 @@
              xmlns:mdc="clr-namespace:Markdown.Avalonia.Controls;assembly=Markdown.Avalonia"
              x:Class="APISwitch.UI.Views.SessionView"
              Background="#F5F7FB">
+  <UserControl.Resources>
+    <!-- 统一折叠箭头几何：收起朝右、展开朝下 -->
+    <StreamGeometry x:Key="ChevronRightGeometry">M 3,1.5 L 7,5 L 3,8.5</StreamGeometry>
+    <StreamGeometry x:Key="ChevronDownGeometry">M 1.5,3 L 5,7 L 8.5,3</StreamGeometry>
+  </UserControl.Resources>
+
   <UserControl.DataTemplates>
     <DataTemplate DataType="{x:Type models:PlanMessageView}">
       <Border Background="#F7F8FA"
@@ -158,53 +164,89 @@
       <Setter Property="HorizontalAlignment" Value="Stretch" />
     </Style>
 
+    <!-- 覆盖 FluentTheme 默认圆形边框 Expander，统一为裸细线箭头 -->
     <Style Selector="Expander.session-group-expander">
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
       <Setter Property="MinHeight" Value="0" />
-      <Setter Property="Margin" Value="0,0,0,4" />
+      <Setter Property="Margin" Value="0,0,0,6" />
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderBrush" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Padding" Value="0" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <DockPanel>
+            <ToggleButton x:Name="ExpanderHeader"
+                          DockPanel.Dock="Top"
+                          Classes="session-expander-header"
+                          IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}"
+                          Content="{TemplateBinding Header}"
+                          ContentTemplate="{TemplateBinding HeaderTemplate}"
+                          HorizontalAlignment="Stretch"
+                          Cursor="Hand" />
+            <ContentPresenter x:Name="PART_ContentPresenter"
+                              DockPanel.Dock="Bottom"
+                              Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              IsVisible="{TemplateBinding IsExpanded}" />
+          </DockPanel>
+        </ControlTemplate>
+      </Setter>
     </Style>
-    <Style Selector="Expander.session-group-expander /template/ Border#ExpanderContent">
+    <Style Selector="ToggleButton.session-expander-header">
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderBrush" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Padding" Value="0" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border x:Name="HeaderBorder"
+                  Background="Transparent"
+                  CornerRadius="6"
+                  Padding="3,4,6,4">
+            <Grid ColumnDefinitions="Auto,*">
+              <Path x:Name="ChevronPath"
+                    Data="{StaticResource ChevronRightGeometry}"
+                    Stroke="#8A97AA"
+                    StrokeThickness="1.5"
+                    StrokeLineCap="Round"
+                    StrokeJoin="Round"
+                    Width="10"
+                    Height="10"
+                    Margin="0,0,5,0"
+                    VerticalAlignment="Center" />
+              <ContentPresenter Grid.Column="1"
+                                Content="{TemplateBinding Content}"
+                                ContentTemplate="{TemplateBinding ContentTemplate}"
+                                VerticalAlignment="Center" />
+            </Grid>
+          </Border>
+        </ControlTemplate>
+      </Setter>
     </Style>
-    <Style Selector="Expander.session-group-expander:down /template/ Border#ExpanderContent">
-      <Setter Property="BorderThickness" Value="0" />
+    <Style Selector="ToggleButton.session-expander-header:checked /template/ Path#ChevronPath">
+      <Setter Property="Data" Value="{StaticResource ChevronDownGeometry}" />
     </Style>
-    <Style Selector="Expander.session-group-expander /template/ ToggleButton#ExpanderHeader">
+    <Style Selector="ToggleButton.session-expander-header:pointerover /template/ Border#HeaderBorder">
+      <Setter Property="Background" Value="#EFF4FA" />
+    </Style>
+    <Style Selector="ToggleButton.session-expander-header:pointerover /template/ Path#ChevronPath">
+      <Setter Property="Stroke" Value="#3166C4" />
+    </Style>
+
+    <Style Selector="Border.collapsed-msg-header">
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderBrush" Value="Transparent" />
-      <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="CornerRadius" Value="0" />
-      <Setter Property="Padding" Value="0,5,2,3" />
-      <Setter Property="Margin" Value="-4,0,0,0" />
-      <Setter Property="MinHeight" Value="0" />
-      <Setter Property="HorizontalAlignment" Value="Stretch" />
-      <Setter Property="HorizontalContentAlignment" Value="Left" />
-      <Setter Property="VerticalContentAlignment" Value="Center" />
-      <Setter Property="FlowDirection" Value="RightToLeft" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="3,4,6,4" />
     </Style>
-    <Style Selector="Expander.session-group-expander /template/ ToggleButton#ExpanderHeader /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="FlowDirection" Value="LeftToRight" />
-      <Setter Property="Margin" Value="0" />
+    <Style Selector="Border.collapsed-msg-header:pointerover">
+      <Setter Property="Background" Value="#EFF4FA" />
     </Style>
-    <Style Selector="Expander.session-group-expander /template/ ToggleButton#ExpanderHeader:pointerover /template/ Border#ToggleButtonBackground">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderBrush" Value="Transparent" />
+    <Style Selector="Path.chevron-icon">
+      <Setter Property="Stroke" Value="#8A97AA" />
     </Style>
-    <Style Selector="Expander.session-group-expander /template/ ToggleButton#ExpanderHeader:pointerover">
-      <Setter Property="Cursor" Value="Hand" />
-    </Style>
-    <Style Selector="Expander.session-group-expander /template/ ToggleButton#ExpanderHeader /template/ Border#ExpandCollapseChevronBorder">
-      <Setter Property="Margin" Value="0,0,4,0" />
-      <Setter Property="RenderTransformOrigin" Value="50%,50%" />
-      <Setter Property="RenderTransform" Value="scale(0.75)" />
+    <Style Selector="Border.collapsed-msg-header:pointerover Path.chevron-icon">
+      <Setter Property="Stroke" Value="#3166C4" />
     </Style>
 
     <Style Selector="TextBlock.session-group-title">
@@ -235,25 +277,29 @@
       <Setter Property="Padding" Value="0" />
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="Foreground" Value="#8A97AA" />
-      <Setter Property="FontSize" Value="10" />
       <Setter Property="Cursor" Value="Hand" />
-      <Setter Property="Content" Value="▶" />
       <Setter Property="Template">
         <ControlTemplate>
-          <Border Background="Transparent">
-            <ContentPresenter Content="{TemplateBinding Content}"
-                              HorizontalAlignment="Center"
-                              VerticalAlignment="Center" />
+          <Border Background="Transparent" CornerRadius="4">
+            <Path x:Name="ChevronPath"
+                  Data="{StaticResource ChevronRightGeometry}"
+                  Stroke="#8A97AA"
+                  StrokeThickness="1.5"
+                  StrokeLineCap="Round"
+                  StrokeJoin="Round"
+                  Width="10"
+                  Height="10"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center" />
           </Border>
         </ControlTemplate>
       </Setter>
     </Style>
-    <Style Selector="ToggleButton.subagent-toggle:pointerover">
-      <Setter Property="Foreground" Value="#3166C4" />
+    <Style Selector="ToggleButton.subagent-toggle:checked /template/ Path#ChevronPath">
+      <Setter Property="Data" Value="{StaticResource ChevronDownGeometry}" />
     </Style>
-    <Style Selector="ToggleButton.subagent-toggle:checked">
-      <Setter Property="Content" Value="▼" />
+    <Style Selector="ToggleButton.subagent-toggle:pointerover /template/ Path#ChevronPath">
+      <Setter Property="Stroke" Value="#3166C4" />
     </Style>
 
     <!-- 晴空冰川 Markdown 样式（覆盖 MarkdownStyle.GithubLike 默认脏灰块与紫蓝行内代码） -->
