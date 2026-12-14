@@ -161,7 +161,7 @@ public static class SessionListBuilder
         }
     }
 
-    private static string FormatFileSize(long fileSizeBytes)
+    public static string FormatFileSize(long fileSizeBytes)
     {
         if (fileSizeBytes < 1024)
         {
@@ -169,7 +169,8 @@ public static class SessionListBuilder
         }
 
         var sizeKb = fileSizeBytes / 1024d;
-        if (sizeKb < 1024)
+        // 达到 1000 KB（含 0.0 格式四舍五入后进位到 1000.0 KB）即改用 MB，避免卡片宽度显示 4 位 KB 数值。
+        if (Math.Round(sizeKb, 1, MidpointRounding.AwayFromZero) < 1000)
         {
             return $"{sizeKb:0.0} KB";
         }

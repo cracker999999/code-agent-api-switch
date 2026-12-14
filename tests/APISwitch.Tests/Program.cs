@@ -86,6 +86,7 @@ internal static class Program
             CodexExecTitlesDescribeCalls();
             CodexExecPlansIgnoreExamples();
             UnmatchedToolCallsStayVisible();
+            SessionFileSizeSwitchesToMbAt1000Kb();
             MarkdownRenderingMatchesCommonMark();
 #if !AVALONIA
             SessionDetailsScrollWithinLongMessages();
@@ -610,6 +611,15 @@ internal static class Program
             Assert(views.Where((_, index) => messages[index].ToolName is not null)
                 .All(view => view.Content.Contains("未找到对应结果")), "无法匹配的调用应说明缺少对应结果。");
         }
+    }
+
+    private static void SessionFileSizeSwitchesToMbAt1000Kb()
+    {
+        Assert(SessionListBuilder.FormatFileSize(1023) == "1023 B", "小于 1 KB 应显示 B。");
+        Assert(SessionListBuilder.FormatFileSize((long)(999.94 * 1024)) == "999.9 KB", "低于 1000 KB 应显示 KB。");
+        Assert(SessionListBuilder.FormatFileSize((long)(999.96 * 1024)) == "1.0 MB", "四舍五入后达到 1000.0 KB 应换算为 MB。");
+        Assert(SessionListBuilder.FormatFileSize(1000 * 1024) == "1.0 MB", "等于 1000 KB 应换算为 MB。");
+        Assert(SessionListBuilder.FormatFileSize(1024 * 1024) == "1.0 MB", "1024 KB 应显示 1.0 MB。");
     }
 
     private static void MarkdownRenderingMatchesCommonMark()
