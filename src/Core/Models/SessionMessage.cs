@@ -6,7 +6,7 @@ public class SessionMessage
 
     public string Content { get; set; } = string.Empty;
 
-    internal bool IsPonytailInstruction { get; set; }
+    internal bool IsCodexInputInstruction { get; set; }
 
     public List<string> ImageDataUrls { get; set; } = new();
 

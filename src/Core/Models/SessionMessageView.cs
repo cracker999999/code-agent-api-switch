@@ -9,6 +9,8 @@ public abstract class SessionMessageView
 
     public string Content { get; init; } = string.Empty;
 
+    public bool IsUser { get; init; }
+
     // 预格式化的时间文本;无时间戳的消息为空,由 HasTimestamp 控制是否显示。
     public string TimestampText { get; init; } = string.Empty;
 
@@ -17,8 +19,6 @@ public abstract class SessionMessageView
 
 public sealed class BubbleMessageView : SessionMessageView
 {
-    public bool IsUser { get; init; }
-
     public bool IsMarkdown { get; init; }
 
     public IReadOnlyList<string> ImageDataUrls { get; init; } = Array.Empty<string>();

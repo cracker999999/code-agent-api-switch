@@ -60,6 +60,10 @@ TBD - created by archiving change session-management. Update Purpose after archi
 - **WHEN** 中断块前后或多个中断块之间有正文、消息含图片、标签不完整，或消息角色既不是 user 也不是 developer
 - **THEN** 保留该消息的正文、图片、角色和原有顺序
 
+#### Scenario: 过滤独立多代理模式指令
+- **WHEN** 加载 Codex 会话详情，developer 消息不含图片，正文除首尾空白外仅包含一个完整的 `<multi_agent_mode>…</multi_agent_mode>` 块
+- **THEN** 详情中不显示该消息；保留其他角色的消息、含额外正文或图片的消息和不完整标签，不修改原始会话文件
+
 #### Scenario: 解析 response_item function_call
 - **WHEN** 遇到 `type=response_item` 且 `payload.type=function_call` 的行
 - **THEN** 角色设为 assistant，保留 `call_id`、工具 `name` 和 `arguments`，用于将调用与结果配对显示

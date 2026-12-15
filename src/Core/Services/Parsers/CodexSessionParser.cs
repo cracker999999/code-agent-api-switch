@@ -259,19 +259,14 @@ public class CodexSessionParser : BaseSessionParser, ISessionParser
                 // 环境元数据也使用 user 角色；仅过滤独立环境块，首个结束标签后有正文时仍须显示。
                 // 中断提示同样只过滤独立完整块，保留附带正文或图片的正常消息。
                 // 新旧会话分别使用 developer 或 user 角色写入中断提示，两种都需过滤。
+                // 多代理模式指令仅过滤 developer 消息，保留用户引用的标签。
                 var trimmedContent = message.Content.AsSpan().Trim();
+                var isUser = string.Equals(message.Role, "user", StringComparison.OrdinalIgnoreCase);
+                var isDeveloper = string.Equals(message.Role, "developer", StringComparison.OrdinalIgnoreCase);
                 if (message.ImageDataUrls.Count == 0 &&
-                    ((string.Equals(message.Role, "user", StringComparison.OrdinalIgnoreCase) &&
-                      trimmedContent.StartsWith("<environment_context>", StringComparison.Ordinal) &&
-                      trimmedContent.EndsWith("</environment_context>", StringComparison.Ordinal) &&
-                      trimmedContent.IndexOf("</environment_context>", StringComparison.Ordinal) ==
-                          trimmedContent.Length - "</environment_context>".Length) ||
-                     ((string.Equals(message.Role, "developer", StringComparison.OrdinalIgnoreCase) ||
-                       string.Equals(message.Role, "user", StringComparison.OrdinalIgnoreCase)) &&
-                      trimmedContent.StartsWith("<turn_aborted>", StringComparison.Ordinal) &&
-                      trimmedContent.EndsWith("</turn_aborted>", StringComparison.Ordinal) &&
-                      trimmedContent.IndexOf("</turn_aborted>", StringComparison.Ordinal) ==
-                          trimmedContent.Length - "</turn_aborted>".Length)))
+                    ((isUser && IsStandaloneBlock(trimmedContent, "<environment_context>", "</environment_context>")) ||
+                     ((isDeveloper || isUser) && IsStandaloneBlock(trimmedContent, "<turn_aborted>", "</turn_aborted>")) ||
+                     (isDeveloper && IsStandaloneBlock(trimmedContent, "<multi_agent_mode>", "</multi_agent_mode>"))))
                 {
                     continue;
                 }
@@ -287,6 +282,11 @@ public class CodexSessionParser : BaseSessionParser, ISessionParser
 
         return messages;
     }
+
+    private static bool IsStandaloneBlock(ReadOnlySpan<char> content, string openTag, string closeTag) =>
+        content.StartsWith(openTag, StringComparison.Ordinal) &&
+        content.EndsWith(closeTag, StringComparison.Ordinal) &&
+        content.IndexOf(closeTag, StringComparison.Ordinal) == content.Length - closeTag.Length;
 
     /// <summary>
     /// 判断 event_msg 的 payload 是否为上下文压缩事件
@@ -327,11 +327,17 @@ public class CodexSessionParser : BaseSessionParser, ISessionParser
         {
             message.Role = JsonFieldExtractor.TryGetString(payload, "role", out var parsedRole) ? parsedRole : "assistant";
             // 合并正文会丢失首项类型和前导空白，必须直接检查原始 content[0]。
-            message.IsPonytailInstruction = string.Equals(message.Role, "developer", StringComparison.OrdinalIgnoreCase) &&
-                JsonFieldExtractor.TryGetProperty(payload, "content", out var parts) &&
+            if (JsonFieldExtractor.TryGetProperty(payload, "content", out var parts) &&
                 parts.ValueKind == JsonValueKind.Array && parts.GetArrayLength() > 0 &&
-                TryExtractInputText(parts[0], out var firstText) &&
-                firstText.StartsWith("PONYTAIL MODE ACTIVE", StringComparison.Ordinal);
+                TryExtractInputText(parts[0], out var firstText))
+            {
+                message.IsCodexInputInstruction =
+                    (string.Equals(message.Role, "developer", StringComparison.OrdinalIgnoreCase) &&
+                     firstText.StartsWith("PONYTAIL MODE ACTIVE", StringComparison.Ordinal)) ||
+                    (string.Equals(message.Role, "user", StringComparison.OrdinalIgnoreCase) &&
+                     firstText.StartsWith("# AGENTS.md instructions", StringComparison.Ordinal));
+            }
+
             TryExtractMessageContent(payload, out var content, out var imageDataUrls);
             message.Content = content;
             message.ImageDataUrls = imageDataUrls;

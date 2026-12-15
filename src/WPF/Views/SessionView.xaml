@@ -461,6 +461,9 @@
                                               Visibility="Collapsed" />
                         </DockPanel>
                         <ControlTemplate.Triggers>
+                            <Trigger Property="HorizontalAlignment" Value="Right">
+                                <Setter TargetName="HeaderSite" Property="HorizontalAlignment" Value="Right" />
+                            </Trigger>
                             <Trigger Property="IsExpanded" Value="True">
                                 <Setter TargetName="ExpandSite" Property="Visibility" Value="Visible" />
                             </Trigger>

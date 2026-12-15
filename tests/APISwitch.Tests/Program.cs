@@ -81,8 +81,9 @@ internal static class Program
             ClaudeLocalCommandStdoutIsFiltered();
             ClaudeLocalCommandTagsAreFormatted();
             CodexToolCallsStayPaired();
+            CodexMultiAgentModeIsFiltered();
             CodexMultiAgentRoleDefaultsToCollapsed();
-            CodexPonytailDefaultsToCollapsed();
+            CodexInputInstructionsDefaultToCollapsed();
             CodexExecTitlesDescribeCalls();
             CodexExecPlansIgnoreExamples();
             UnmatchedToolCallsStayVisible();
@@ -445,6 +446,22 @@ internal static class Program
                views[7].Content == "完成", "工具分组不得改变系统指令、普通消息和计划卡片。");
     }
 
+    private static void CodexMultiAgentModeIsFiltered()
+    {
+        var messages = LoadTestMessages(new CodexSessionParser(), $$$"""
+            {"type":"response_item","payload":{"type":"message","role":"user","content":"<multi_agent_mode>用户示例</multi_agent_mode>"}}
+            {"type":"response_item","payload":{"type":"message","role":"developer","content":[{"type":"input_text","text":" \n<multi_agent_mode>第一行\n第二行</multi_agent_mode>  "}]}}
+            {"type":"response_item","payload":{"type":"message","role":"developer","content":"<multi_agent_mode>a</multi_agent_mode>补充正文<multi_agent_mode>b</multi_agent_mode>"}}
+            {"type":"response_item","payload":{"type":"message","role":"developer","content":"<multi_agent_mode>未闭合"}}
+            {"type":"response_item","payload":{"type":"message","role":"developer","content":[{"type":"input_text","text":"<multi_agent_mode>带图</multi_agent_mode>"},{"type":"input_image","image_url":"{{{PixelImage}}}"}]}}
+            """);
+        var views = SessionMessageViewBuilder.Build("codex", messages);
+        Assert(views.Count == 4 && views[0].Content == "<multi_agent_mode>用户示例</multi_agent_mode>" &&
+               views[1].Content.Contains("补充正文") && views[2].Content == "<multi_agent_mode>未闭合" &&
+               views[3] is BubbleMessageView bubble && bubble.ImageDataUrls.SequenceEqual(new[] { PixelImage }),
+               "仅过滤独立的多代理模式指令，保留用户示例、附带正文、未闭合标签和图片。");
+    }
+
     private static void CodexMultiAgentRoleDefaultsToCollapsed()
     {
         var messages = LoadTestMessages(new CodexSessionParser(), """
@@ -495,7 +512,7 @@ internal static class Program
         }
     }
 
-    private static void CodexPonytailDefaultsToCollapsed()
+    private static void CodexInputInstructionsDefaultToCollapsed()
     {
         var messages = LoadTestMessages(new CodexSessionParser(), $$$"""
             {"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"PONYTAIL MODE ACTIVE"}]}}
@@ -505,21 +522,29 @@ internal static class Program
             {"type":"response_item","payload":{"type":"message","role":"developer","content":[{"type":"input_text","text":" "},{"type":"input_text","text":"PONYTAIL MODE ACTIVE"}]}}
             {"type":"response_item","payload":{"type":"message","role":"developer","content":[{"type":"input_text","text":"PONYTAIL MODE ACTIVE"},{"type":"input_image","image_url":"{{{PixelImage}}}"}]}}
             {"type":"response_item","payload":{"type":"message","role":"developer","content":[{"type":"input_text","text":"PONYTAIL MODE ACTIVE"},{"type":"input_text","text":"补充指令"}]}}
+            {"type":"response_item","timestamp":"2026-12-15T01:00:00Z","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"# AGENTS.md instructions for E:\\APISwitch\n项目规则"},{"type":"input_text","text":"附加上下文"}]}}
+            {"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"引用：# AGENTS.md instructions"}]}}
+            {"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"output_text","text":"# AGENTS.md instructions"}]}}
+            {"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"# AGENTS.md instructions"},{"type":"input_image","image_url":"{{{PixelImage}}}"}]}}
             """);
         var views = SessionMessageViewBuilder.Build("codex", messages);
-        Assert(views.Count == 7 && views[0] is BubbleMessageView && views.Skip(2).Take(4).All(view => view is BubbleMessageView),
+        Assert(views.Count == 11 && views[0] is BubbleMessageView && views.Skip(2).Take(4).All(view => view is BubbleMessageView),
                "用户消息、引用、非首项 input_text 和带图片消息不应折叠。");
         foreach (var index in new[] { 1, 6 })
         {
-            Assert(views[index] is CollapsedMessageView { Title: "developer", IsExpanded: false } &&
+            Assert(views[index] is CollapsedMessageView { Title: "developer", IsUser: false, IsExpanded: false } &&
                    views[index].Content == messages[index].Content &&
                    views[index].TimestampText == messages[index].Timestamp!.Value.ToString("yyyy/M/d HH:mm:ss"),
                    "每次出现的 Ponytail 指令都应默认折叠，保留完整正文和时间。");
         }
 
+        Assert(views[7] is CollapsedMessageView { Title: "用户", IsUser: true, IsExpanded: false, HasTimestamp: true } &&
+               views[7].Content == messages[7].Content && views[7].Content.EndsWith("附加上下文") &&
+               views.Skip(8).All(view => view is BubbleMessageView { IsUser: true }),
+               "AGENTS.md 指令应默认折叠并保留全部正文和时间，引用、非 input_text 和带图消息仍直接显示。");
         Assert(SessionMessageViewBuilder.Build("grok", messages).All(view => view is BubbleMessageView) &&
                SessionMessageViewBuilder.Build("claude", messages).All(view => view is BubbleMessageView),
-               "Ponytail 折叠规则仅适用于 Codex。");
+               "Ponytail 和 AGENTS.md 折叠规则仅适用于 Codex。");
     }
 
     private static void CodexExecTitlesDescribeCalls()

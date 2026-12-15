@@ -120,6 +120,11 @@ WPF 与 Avalonia 的会话详情 SHALL 在点击会话 UUID 时打开 `SourcePat
 - **WHEN** 渲染 role=user 的消息
 - **THEN** 显示蓝色背景、白色文字、靠右对齐的气泡
 
+#### Scenario: Codex AGENTS.md 指令默认折叠
+- **WHEN** WPF 或 Avalonia 渲染不含图片的 Codex `user` 消息，且 `content[0]` 的类型为 `input_text`、`text` 以 `# AGENTS.md instructions` 开头
+- **THEN** 每次出现均以“用户”为标题默认折叠，保留时间，点击可展开查看完整正文；标题和展开后的消息块均靠右对齐
+- **AND** 仅在正文中间或后续项出现该前缀时，仍按普通用户消息显示
+
 #### Scenario: 助手消息样式
 - **WHEN** 渲染 role=assistant 的消息
 - **THEN** 显示浅灰色背景、靠左对齐的气泡

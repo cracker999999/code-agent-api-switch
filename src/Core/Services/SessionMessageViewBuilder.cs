@@ -89,6 +89,13 @@ public static class SessionMessageViewBuilder
             };
         }
 
+        var isUser = string.Equals(message.Role, "user", StringComparison.OrdinalIgnoreCase);
+        // AGENTS.md 和 Ponytail 指令沿用各自的角色标题，带图片的消息仍直接显示。
+        if (message.IsCodexInputInstruction && message.ImageDataUrls.Count == 0 && SessionService.IsCodex(providerId))
+        {
+            return NewCollapsed(SessionService.GetRoleDisplayName(message.Role), message.Content, timestampText, isUser);
+        }
+
         if (string.Equals(message.Role, "developer", StringComparison.OrdinalIgnoreCase))
         {
             // Codex 与 Grok 的首条 developer 消息是系统指令,折叠显示;Claude 会话没有这个约定。
@@ -98,14 +105,12 @@ public static class SessionMessageViewBuilder
             var content = message.Content.AsSpan().Trim();
             var isMultiAgentRole = content.StartsWith("<multi_agent_role>", StringComparison.Ordinal) &&
                                    content.EndsWith("</multi_agent_role>", StringComparison.Ordinal);
-            if (isFirstInstruction || (isCodex && message.ImageDataUrls.Count == 0 &&
-                                       (message.IsPonytailInstruction || isMultiAgentRole)))
+            if (isFirstInstruction || (isCodex && message.ImageDataUrls.Count == 0 && isMultiAgentRole))
             {
                 return NewCollapsed("developer", message.Content, timestampText);
             }
         }
 
-        var isUser = string.Equals(message.Role, "user", StringComparison.OrdinalIgnoreCase);
         return NewBubble(message, timestampText, isUser);
     }
 
@@ -313,10 +318,11 @@ public static class SessionMessageViewBuilder
         return builder.ToString();
     }
 
-    private static CollapsedMessageView NewCollapsed(string title, string content, string timestampText) => new()
+    private static CollapsedMessageView NewCollapsed(string title, string content, string timestampText, bool isUser = false) => new()
     {
         Title = title,
         Content = content,
+        IsUser = isUser,
         TimestampText = timestampText
     };
 }

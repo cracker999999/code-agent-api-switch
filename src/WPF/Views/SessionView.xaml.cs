@@ -878,7 +878,7 @@ public partial class SessionView : System.Windows.Controls.UserControl
             Header = header,
             IsExpanded = view.IsExpanded,
             Margin = new Thickness(0, 0, 0, 10),
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Left
+            HorizontalAlignment = view.IsUser ? System.Windows.HorizontalAlignment.Right : System.Windows.HorizontalAlignment.Left
         };
 
         void EnsureContent()

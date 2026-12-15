@@ -685,7 +685,7 @@ public partial class SessionView : UserControl
         var root = new StackPanel
         {
             Margin = new Thickness(0, 0, 0, 10),
-            HorizontalAlignment = HorizontalAlignment.Left,
+            HorizontalAlignment = view.IsUser ? HorizontalAlignment.Right : HorizontalAlignment.Left,
             Spacing = 0
         };
 
@@ -717,7 +717,7 @@ public partial class SessionView : UserControl
 
         var headerButton = new Border
         {
-            HorizontalAlignment = HorizontalAlignment.Left,
+            HorizontalAlignment = root.HorizontalAlignment,
             Cursor = new Cursor(StandardCursorType.Hand),
             Child = header
         };
