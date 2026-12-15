@@ -668,6 +668,23 @@ internal static class Program
             var bold = paragraph.Inlines.OfType<System.Windows.Documents.Bold>().Select(TextOf).ToArray();
             Assert(!TextOf(paragraph).Contains('*') && bold.SequenceEqual(["30 分钟（", "）"]),
                    $"强调里夹代码时应加粗两侧文字且不显示星号：{TextOf(paragraph)}");
+
+            var emojiBox = (Emoji.Wpf.RichTextBox)typeof(SessionView).GetMethod("CreateMarkdownElement", PrivateInstance)!
+                .Invoke(view, ["### 🔴 1. 急跳后快速反弹，实盘可能漏撤单\n\n状态：✅ ⚠️ 🚀 12:30:00"])!;
+            var heading = (System.Windows.Documents.Paragraph)emojiBox.Document.Blocks.FirstBlock;
+            var headingEmoji = heading.Inlines.OfType<Emoji.Wpf.EmojiInline>().Single();
+            Assert(headingEmoji.Text == "🔴" && headingEmoji.Child?.Source != null,
+                   $"Markdown 标题中的 emoji 应替换为彩色内联：{headingEmoji.Text}");
+            Assert(Math.Abs(headingEmoji.FontSize - 13.5) < 0.01,
+                   $"Heading3 emoji 字号应匹配标题 13.5，实际：{headingEmoji.FontSize}");
+            var body = (System.Windows.Documents.Paragraph)emojiBox.Document.Blocks.LastBlock;
+            var bodyEmojis = body.Inlines.OfType<Emoji.Wpf.EmojiInline>().Select(inline => inline.Text).ToArray();
+            Assert(bodyEmojis.SequenceEqual(["✅", "⚠️", "🚀"]),
+                   $"正文中的 emoji 应全部替换为彩色内联：{string.Join(",", bodyEmojis)}");
+            emojiBox.SelectAll();
+            var copied = emojiBox.Selection.Text;
+            Assert(copied.Contains("🔴 1. 急跳后快速反弹，实盘可能漏撤单") && copied.Contains("✅ ⚠️ 🚀 12:30:00"),
+                   $"全选复制应保留原 emoji 字符：{copied}");
         }
         finally
         {
