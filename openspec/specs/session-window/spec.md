@@ -159,6 +159,10 @@ WPF 与 Avalonia SHALL 将 Claude Code 和 Codex 的普通工具调用及对应�
 - **WHEN** 调用或结果缺少 ID、没有对应记录，或同一 ID 出现多个调用或多个结果
 - **THEN** 不按名称、时间或相邻位置猜测配对，保留各条记录；无法匹配的调用显示“未找到对应结果”
 
+#### Scenario: Claude Code PowerShell 调用换行
+- **WHEN** 展开 Claude Code 的 PowerShell 工具组
+- **THEN** 调用参数中的 JSON 换行转义 `\n` 和 `\r\n` 显示为实际换行，保留空行、缩进和转义的反斜杠，结果原文不变
+
 #### Scenario: Codex exec 折叠标题摘要
 - **WHEN** 显示 Codex 的 exec 或 functions.exec 工具组
 - **THEN** 标题使用“工具 · 摘要”，不显示外层 exec 或 functions.exec 名称；摘要显示脚本内直接调用的工具名称，exec_command 的字面量 cmd 同时显示命令摘要，多个调用按脚本顺序列出

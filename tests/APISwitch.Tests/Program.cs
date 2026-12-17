@@ -77,6 +77,7 @@ internal static class Program
             ParsersAndScansHonorCancellation();
             PlanCardsPreserveStepStates();
             ClaudeToolCallsStayPaired();
+            ClaudePowerShellCallsRenderLineBreaks();
             ClaudeHeadersApplyToScanAndDetails();
             ClaudeLocalCommandStdoutIsFiltered();
             ClaudeLocalCommandTagsAreFormatted();
@@ -315,6 +316,22 @@ internal static class Program
                "拆开工具后，混合消息中的普通文字、用户角色和图片应保持顺序。");
         Assert(messages[^1].Role == "tool" && messages[^1].Content.Length == 0 &&
                !views[^1].Content.Contains("未找到对应结果"), "Claude 的空结果也应完成配对。");
+    }
+
+    private static void ClaudePowerShellCallsRenderLineBreaks()
+    {
+        var messages = LoadTestMessages(new ClaudeSessionParser(), """
+            {"role":"assistant","content":[{"type":"tool_use","id":"ps","name":"PowerShell","input":{"command":"@'\n    第一行\r\n\n'@ | C:\\new\\python.exe","description":"运行脚本"}},{"type":"tool_use","name":"Bash","input":{"command":"a\nb"}}]}
+            {"role":"user","content":[{"type":"tool_result","tool_use_id":"ps","content":"结果\\n原文"}]}
+            """);
+        var views = SessionMessageViewBuilder.Build("claude", messages);
+        Assert(views[0] is CollapsedMessageView { Title: "工具 · PowerShell", IsExpanded: false } ps &&
+               ps.Content.Contains("@'\n    第一行\n\n'@") && ps.Content.Contains(@"C:\\new\\python.exe") &&
+               ps.Content.Contains("运行脚本") && ps.Content.EndsWith(@"结果\n原文"),
+               "Claude PowerShell 调用应显示换行、空行和缩进，保留路径、其他参数及结果原文。");
+        Assert(messages[0].Content.Contains(@"@'\n") && views[1].Content.Contains(@"a\nb") &&
+               SessionMessageViewBuilder.Build("codex", messages)[0].Content.Contains(@"@'\n"),
+               "换行仅用于显示 Claude PowerShell 调用，不改变原始消息、其他工具或其他会话。");
     }
 
     private static void ClaudeHeadersApplyToScanAndDetails()

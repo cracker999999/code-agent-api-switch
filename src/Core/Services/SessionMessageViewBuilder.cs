@@ -43,7 +43,7 @@ public static class SessionMessageViewBuilder
             if (message.ToolName is not null)
             {
                 pairs.TryGetValue(message, out var result);
-                views.Add(NewToolGroup(message, result, SessionService.IsCodex(providerId)));
+                views.Add(NewToolGroup(message, result, providerId));
             }
             else
             {
@@ -114,15 +114,22 @@ public static class SessionMessageViewBuilder
         return NewBubble(message, timestampText, isUser);
     }
 
-    private static CollapsedMessageView NewToolGroup(SessionMessage call, SessionMessage? result, bool isCodex)
+    private static CollapsedMessageView NewToolGroup(SessionMessage call, SessionMessage? result, string? providerId)
     {
+        var input = call.Content;
+        if (SessionService.IsClaude(providerId) && string.Equals(call.ToolName, "PowerShell", StringComparison.OrdinalIgnoreCase))
+        {
+            // 先跳过 JSON 中成对的反斜杠，避免把路径里的 \\new 或脚本中的字面量 \\n 拆行。
+            input = Regex.Replace(input, @"\\\\|\\r\\n|\\n", match => match.Value == @"\\" ? @"\\" : "\n");
+        }
+
         var resultText = result is null
             ? "未找到对应结果"
             : $"结果{(result.IsToolError ? "（错误）" : string.Empty)} {result.Timestamp?.ToString(TimestampFormat)}\n{result.Content}";
         return new CollapsedMessageView
         {
-            Title = GetToolTitle(call, isCodex),
-            Content = string.IsNullOrWhiteSpace(call.Content) ? resultText : $"调用\n{call.Content}\n\n{resultText}",
+            Title = GetToolTitle(call, SessionService.IsCodex(providerId)),
+            Content = string.IsNullOrWhiteSpace(input) ? resultText : $"调用\n{input}\n\n{resultText}",
             TimestampText = call.Timestamp?.ToString(TimestampFormat) ?? string.Empty,
             ImageDataUrls = result?.ImageDataUrls ?? [],
             // 图片结果继续直接可见，纯文本工具组沿用默认折叠和延迟创建控件。
