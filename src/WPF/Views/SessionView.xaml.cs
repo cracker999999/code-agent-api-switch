@@ -696,23 +696,27 @@ public partial class SessionView : System.Windows.Controls.UserControl
         document.Foreground = CreateBrush("#1A2332");
         document.PagePadding = new Thickness(0);
         WrapCodeEditorsWithRoundedBorder(document, content);
-        // WPF 原生 FlowDocument 不支持彩色 emoji 字体，用 Emoji.Wpf 替换成彩色内联并由 Emoji.Wpf.RichTextBox 保留原字符复制。
-        Emoji.Wpf.FlowDocumentExtensions.SubstituteGlyphs(document);
+
+        // Emoji 控件绑定文档时会再次扫描全文，长数字日志即使没有表情也会阻塞滚动。
+        var hasEmoji = Emoji.Wpf.EmojiData.MatchOne.IsMatch(content);
+        if (hasEmoji)
+        {
+            // WPF 原生 FlowDocument 不支持彩色 emoji 字体，用 Emoji.Wpf 替换成彩色内联并由 Emoji.Wpf.RichTextBox 保留原字符复制。
+            Emoji.Wpf.FlowDocumentExtensions.SubstituteGlyphs(document);
+        }
 
         // 使用只读富文本框保留选择、复制，并让外层会话面板负责纵向滚动。
-        var textBox = new Emoji.Wpf.RichTextBox
-        {
-            Document = document,
-            IsReadOnly = true,
-            IsReadOnlyCaretVisible = false,
-            IsDocumentEnabled = true,
-            IsUndoEnabled = false,
-            Background = Media.Brushes.Transparent,
-            BorderThickness = new Thickness(0),
-            Padding = new Thickness(0),
-            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto
-        };
+        var textBox = hasEmoji ? new Emoji.Wpf.RichTextBox() : new System.Windows.Controls.RichTextBox();
+        textBox.Document = document;
+        textBox.IsReadOnly = true;
+        textBox.IsReadOnlyCaretVisible = false;
+        textBox.IsDocumentEnabled = true;
+        textBox.IsUndoEnabled = false;
+        textBox.Background = Media.Brushes.Transparent;
+        textBox.BorderThickness = new Thickness(0);
+        textBox.Padding = new Thickness(0);
+        textBox.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
+        textBox.HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
         textBox.ContextMenu = new System.Windows.Controls.ContextMenu
         {
             Items =

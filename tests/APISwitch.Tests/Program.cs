@@ -697,22 +697,27 @@ internal static class Program
         window.Show();
         try
         {
-            System.Windows.Documents.FlowDocument Render(string markdown) =>
-                ((RichTextBox)typeof(SessionView).GetMethod("CreateMarkdownElement", PrivateInstance)!.Invoke(view, [markdown])!).Document;
+            RichTextBox Render(string markdown) =>
+                (RichTextBox)typeof(SessionView).GetMethod("CreateMarkdownElement", PrivateInstance)!.Invoke(view, [markdown])!;
             static string TextOf(System.Windows.Documents.TextElement element) =>
                 new System.Windows.Documents.TextRange(element.ContentStart, element.ContentEnd).Text;
 
-            var table = Render(dollarCases[1].Markdown);
+            var table = Render(dollarCases[1].Markdown).Document;
             var tableText = new System.Windows.Documents.TextRange(table.ContentStart, table.ContentEnd).Text;
             Assert(tableText.Contains("$176.67") && !tableText.Contains(@"\$"), $"表格中的金额不应显示转义反斜杠：{tableText}");
 
-            var paragraph = (System.Windows.Documents.Paragraph)Render(emphasisCases[0].Markdown).Blocks.Single();
+            var paragraph = (System.Windows.Documents.Paragraph)Render(emphasisCases[0].Markdown).Document.Blocks.Single();
             var bold = paragraph.Inlines.OfType<System.Windows.Documents.Bold>().Select(TextOf).ToArray();
             Assert(!TextOf(paragraph).Contains('*') && bold.SequenceEqual(["30 分钟（", "）"]),
                    $"强调里夹代码时应加粗两侧文字且不显示星号：{TextOf(paragraph)}");
 
-            var emojiBox = (Emoji.Wpf.RichTextBox)typeof(SessionView).GetMethod("CreateMarkdownElement", PrivateInstance)!
-                .Invoke(view, ["### 🔴 1. 急跳后快速反弹，实盘可能漏撤单\n\n状态：✅ ⚠️ 🚀 12:30:00"])!;
+            var log = string.Concat(Enumerable.Repeat(@"12:34:56 | $123.45 | 67.89%\r\n", 200));
+            var logBox = Render("**日志**\n\n" + log);
+            logBox.SelectAll();
+            Assert(logBox is not Emoji.Wpf.RichTextBox && logBox.Selection.Text.Contains(log),
+                   "无表情的长数字日志应跳过 Emoji 控件，并能完整选中复制。");
+
+            var emojiBox = (Emoji.Wpf.RichTextBox)Render("### 🔴 1. 急跳后快速反弹，实盘可能漏撤单\n\n状态：✅ ⚠️ 🚀 12:30:00");
             var heading = (System.Windows.Documents.Paragraph)emojiBox.Document.Blocks.FirstBlock;
             var headingEmoji = heading.Inlines.OfType<Emoji.Wpf.EmojiInline>().Single();
             Assert(headingEmoji.Text == "🔴" && headingEmoji.Child?.Source != null,
