@@ -8,6 +8,8 @@ public class SessionMessage
 
     internal bool IsCodexInputInstruction { get; set; }
 
+    internal bool IsClaudeApiError { get; set; }
+
     public List<string> ImageDataUrls { get; set; } = new();
 
     public List<SessionPlanStep>? Plan { get; set; }

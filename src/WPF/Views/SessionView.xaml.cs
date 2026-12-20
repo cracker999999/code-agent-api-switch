@@ -668,13 +668,19 @@ public partial class SessionView : System.Windows.Controls.UserControl
 
         if (view.HasContent)
         {
-            container.Children.Add(view.IsMarkdown
+            var body = view.IsMarkdown
                 ? CreateMarkdownElement(view.Content)
                 : CreateSelectableTextElement(
                     view.Content,
                     13,
                     isUser ? CreateBrush("#15253E") : CreateBrush("#1A2332"),
-                    textWrapping: TextWrapping.Wrap));
+                    textWrapping: TextWrapping.Wrap);
+            if (view.FullContent is { } fullContent)
+            {
+                body.ContextMenu = CreateTextContextMenu(body, "复制全文", fullContent);
+            }
+
+            container.Children.Add(body);
         }
 
         bubble.Child = container;
@@ -717,22 +723,25 @@ public partial class SessionView : System.Windows.Controls.UserControl
         textBox.Padding = new Thickness(0);
         textBox.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
         textBox.HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
-        textBox.ContextMenu = new System.Windows.Controls.ContextMenu
+        textBox.ContextMenu = CreateTextContextMenu(textBox, "复制原始markdown", content);
+        return textBox;
+    }
+
+    private System.Windows.Controls.ContextMenu CreateTextContextMenu(FrameworkElement textBox, string header, string content) =>
+        new()
         {
             Items =
             {
                 new System.Windows.Controls.MenuItem { Header = "复制", Command = System.Windows.Input.ApplicationCommands.Copy, CommandTarget = textBox },
                 new System.Windows.Controls.MenuItem { Header = "全选", Command = System.Windows.Input.ApplicationCommands.SelectAll, CommandTarget = textBox },
                 new Separator(),
-                CreateCopyMarkdownMenuItem(content)
+                CreateCopyTextMenuItem(header, content)
             }
         };
-        return textBox;
-    }
 
-    private System.Windows.Controls.MenuItem CreateCopyMarkdownMenuItem(string content)
+    private System.Windows.Controls.MenuItem CreateCopyTextMenuItem(string header, string content)
     {
-        var menuItem = new System.Windows.Controls.MenuItem { Header = "复制原始markdown" };
+        var menuItem = new System.Windows.Controls.MenuItem { Header = header };
         menuItem.Click += (_, _) =>
         {
             try
@@ -763,7 +772,7 @@ public partial class SessionView : System.Windows.Controls.UserControl
 
             // 代码块使用独立菜单，追加整条回复的原文复制，保留原有代码复制和全选。
             editor.ContextMenu.Items.Add(new Separator());
-            editor.ContextMenu.Items.Add(CreateCopyMarkdownMenuItem(content));
+            editor.ContextMenu.Items.Add(CreateCopyTextMenuItem("复制原始markdown", content));
             container.Child = null;
             editor.BorderThickness = new Thickness(0);
             editor.Margin = new Thickness(0);

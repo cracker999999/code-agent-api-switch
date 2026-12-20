@@ -81,6 +81,7 @@ internal static class Program
             ClaudeHeadersApplyToScanAndDetails();
             ClaudeLocalCommandStdoutIsFiltered();
             ClaudeLocalCommandTagsAreFormatted();
+            ClaudeLongApiErrorsAreSummarized();
             CodexToolCallsStayPaired();
             CodexMultiAgentModeIsFiltered();
             CodexMultiAgentRoleDefaultsToCollapsed();
@@ -424,6 +425,29 @@ internal static class Program
                views[7].Content.Contains("<command-name>", StringComparison.Ordinal) &&
                views[8].Content.Contains("<command-name>", StringComparison.Ordinal),
                "附带正文、重复块、带图、助手和工具消息应保持原文不变。");
+    }
+
+    private static void ClaudeLongApiErrorsAreSummarized()
+    {
+        static string Record(string text, bool isApiError) => JsonSerializer.Serialize(new
+        {
+            isApiErrorMessage = isApiError,
+            message = new { role = "assistant", content = new[] { new { type = "text", text } } }
+        });
+
+        var content = "API Error: 500 **失败**\r\n请求正文：" + new string('x', 900_000);
+        var singleLine = new string('a', 255) + "🚀" + new string('b', 8_192);
+        var ordinary = "API Error: 500 **示例**\n" + new string('x', 8_192);
+        var messages = LoadTestMessages(new ClaudeSessionParser(), string.Join('\n',
+            Record(content, true), Record(singleLine, true), Record("API Error: 503\n重试", true), Record(ordinary, false)));
+        var views = SessionMessageViewBuilder.Build("claude", messages).Cast<BubbleMessageView>().ToArray();
+        Assert(views[0].FullContent == content && views[0].Content == "API Error: 500 **失败**…" && !views[0].IsMarkdown,
+               "超长 Claude API 错误应只排版首行，并保留完整正文供复制。");
+        Assert(views[1].Content == new string('a', 255) + "…" && views[1].FullContent == singleLine,
+               "超长单行错误也应限制长度，且不能拆开表情字符。");
+        Assert(views[2].Content == "API Error: 503\n重试" && views[2].FullContent is null &&
+               views[3].Content == ordinary && views[3].IsMarkdown && views[3].FullContent is null,
+               "短错误和包含错误示例的普通长回复应保留原有显示方式。");
     }
 
     private static void CodexToolCallsStayPaired()

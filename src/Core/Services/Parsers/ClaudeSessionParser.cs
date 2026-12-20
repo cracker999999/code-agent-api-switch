@@ -137,6 +137,9 @@ public class ClaudeSessionParser : BaseSessionParser, ISessionParser
 
                 using var document = JsonDocument.Parse(line);
                 var root = document.RootElement;
+                // 只认记录顶层的错误标记，工具参数或普通回复中也可能包含同名字段。
+                var isApiError = JsonFieldExtractor.TryGetProperty(root, "isApiErrorMessage", out var flag) &&
+                                 flag.ValueKind == JsonValueKind.True;
 
                 foreach (var message in ExtractMessages(root))
                 {
@@ -145,6 +148,7 @@ public class ClaudeSessionParser : BaseSessionParser, ISessionParser
                         continue;
                     }
 
+                    message.IsClaudeApiError = isApiError && message.Role == "assistant" && message.ToolName is null;
                     FormatStandaloneLocalCommand(message);
                     messages.Add(message);
                 }

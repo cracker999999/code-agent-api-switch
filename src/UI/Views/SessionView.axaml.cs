@@ -606,13 +606,26 @@ public partial class SessionView : UserControl
 
         if (view.HasContent)
         {
-            container.Children.Add(view.IsMarkdown
+            var body = view.IsMarkdown
                 ? CreateMarkdownElement(view.Content)
                 : CreateSelectableTextElement(
                     view.Content,
                     13,
                     isUser ? CreateBrush("#15253E") : CreateBrush("#1A2332"),
-                    textWrapping: TextWrapping.Wrap));
+                    textWrapping: TextWrapping.Wrap);
+            if (view.FullContent is { } fullContent && body is SelectableTextBlock text)
+            {
+                var copy = new MenuItem { Header = "复制" };
+                copy.Click += (_, _) => text.Copy();
+                var selectAll = new MenuItem { Header = "全选" };
+                selectAll.Click += (_, _) => text.SelectAll();
+                body.ContextMenu = new ContextMenu
+                {
+                    Items = { copy, selectAll, new Separator(), CreateCopyTextMenuItem("复制全文", fullContent) }
+                };
+            }
+
+            container.Children.Add(body);
         }
 
         bubble.Child = container;
@@ -637,18 +650,23 @@ public partial class SessionView : UserControl
             SelectionEnabled = true,
             Markdown = SessionMessageViewBuilder.PrepareMarkdownForRendering(content)
         };
-        var copyMarkdownMenuItem = new MenuItem { Header = "复制原始markdown" };
-        copyMarkdownMenuItem.Click += async (_, _) =>
+        viewer.ContextMenu = new ContextMenu { Items = { CreateCopyTextMenuItem("复制原始markdown", content) } };
+        TextElement.SetFontSize(viewer, 13);
+        TextElement.SetForeground(viewer, CreateBrush("#1A2332"));
+        return viewer;
+    }
+
+    private MenuItem CreateCopyTextMenuItem(string header, string content)
+    {
+        var menuItem = new MenuItem { Header = header };
+        menuItem.Click += async (_, _) =>
         {
             if (OwnerWindow is { } owner)
             {
                 await ClipboardService.CopyTextAsync(owner, content);
             }
         };
-        viewer.ContextMenu = new ContextMenu { Items = { copyMarkdownMenuItem } };
-        TextElement.SetFontSize(viewer, 13);
-        TextElement.SetForeground(viewer, CreateBrush("#1A2332"));
-        return viewer;
+        return menuItem;
     }
 
     private static Control CreateErrorMessageElement(ErrorMessageView view)

@@ -21,6 +21,9 @@ public sealed class BubbleMessageView : SessionMessageView
 {
     public bool IsMarkdown { get; init; }
 
+    // 仅展示摘要时，保留完整正文供右键复制。
+    public string? FullContent { get; init; }
+
     public IReadOnlyList<string> ImageDataUrls { get; init; } = Array.Empty<string>();
 
     // 只有图片没有文字的消息不应留出空文本行。

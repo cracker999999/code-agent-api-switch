@@ -194,17 +194,37 @@ public static class SessionMessageViewBuilder
         return preview.Length > 0 ? $"工具 · {preview}" : "工具";
     }
 
-    private static BubbleMessageView NewBubble(SessionMessage message, string timestampText, bool isUser) => new()
+    private static BubbleMessageView NewBubble(SessionMessage message, string timestampText, bool isUser)
     {
-        Title = SessionService.GetRoleDisplayName(message.Role),
-        Content = message.Content,
-        TimestampText = timestampText,
-        IsUser = isUser,
-        // 只渲染助手回复；纯文本沿用原控件，保留原有空白和换行。
-        IsMarkdown = string.Equals(message.Role, "assistant", StringComparison.OrdinalIgnoreCase)
-            && ContainsMarkdown(message.Content),
-        ImageDataUrls = message.ImageDataUrls
-    };
+        // Claude API 错误可能回显整个请求。先限制首行长度，避免 Markdown 解析和控件排版处理整份日志。
+        var content = message.Content;
+        var summarize = message.IsClaudeApiError && content.Length > 8_192;
+        if (summarize)
+        {
+            const int limit = 256;
+            var end = content.AsSpan(0, limit).IndexOfAny('\r', '\n');
+            if (end < 0)
+            {
+                // 截断位置不能拆开 emoji 等字符的 UTF-16 代理对。
+                end = char.IsHighSurrogate(content[limit - 1]) ? limit - 1 : limit;
+            }
+
+            content = content[..end] + "…";
+        }
+
+        return new BubbleMessageView
+        {
+            Title = SessionService.GetRoleDisplayName(message.Role),
+            Content = content,
+            FullContent = summarize ? message.Content : null,
+            TimestampText = timestampText,
+            IsUser = isUser,
+            // 只渲染助手回复；纯文本沿用原控件，保留原有空白和换行。
+            IsMarkdown = !summarize && string.Equals(message.Role, "assistant", StringComparison.OrdinalIgnoreCase)
+                && ContainsMarkdown(content),
+            ImageDataUrls = message.ImageDataUrls
+        };
+    }
 
     private static bool ContainsMarkdown(string content) =>
         Markdown.Parse(content, MarkdownPipeline).Any(block =>

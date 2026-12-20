@@ -194,6 +194,11 @@ WPF 与 Avalonia 的会话详情 SHALL 渲染助手回复中的标题、强调�
 - **THEN** 将该条回复的完整原始 Markdown 正文复制到剪贴板，保留格式标记、缩进、换行与空白，不附加角色和时间
 - **AND** 保留已有选中文字的复制功能，复制失败时提示错误
 
+#### Scenario: Claude Code 超长 API 错误
+- **WHEN** Claude Code 助手消息的顶层 `isApiErrorMessage` 为 `true`，且正文超过 8192 个 UTF-16 代码单元
+- **THEN** WPF 与 Avalonia 仅以纯文本显示首行，最多保留 256 个 UTF-16 代码单元并追加省略号，不拆开代理对，不解析整条错误的 Markdown
+- **AND** 在摘要上右键选择“复制全文”可复制完整错误正文，仍可选择和复制摘要；短错误和普通回复沿用原有显示方式
+
 #### Scenario: 纯文本及其他消息
 - **WHEN** 助手回复为纯文本，或消息角色为 user、tool、developer、error
 - **THEN** 继续使用原有文本显示方式，保留原始正文、换行与空白，不修改会话文件
