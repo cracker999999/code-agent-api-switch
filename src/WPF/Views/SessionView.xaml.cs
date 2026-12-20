@@ -1214,6 +1214,17 @@ public partial class SessionView : System.Windows.Controls.UserControl
     }
 }
 
+internal sealed class SessionGroupSummaryConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) =>
+        value is CollectionViewGroup group
+            ? SessionListBuilder.BuildGroupSummary(group.Items.Cast<SessionListItem>())
+            : string.Empty;
+
+    public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
 // 在 Measure 阶段同步生成消息元素，确保 VirtualizingStackPanel 能测出真实高度、不会因 0 高而一次性实例化全部消息。
 // 只绑定 DataContext：RelativeSource 查找祖先在新容器上会推迟到布局之后求值，首轮测量全为 0 高，
 // 像素滚动随后按真实高度反复递归重测，长会话会栈溢出。

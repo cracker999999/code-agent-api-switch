@@ -11,6 +11,7 @@
              Background="#F5F7FB">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+        <views:SessionGroupSummaryConverter x:Key="SessionGroupSummaryConverter" />
         <views:SessionMessageContentConverter x:Key="SessionMessageContentConverter" />
 
         <!-- 自带 Frozen 晴空冰川画刷，脱离 App.xaml 运行（如单元测试）也能完整渲染 -->
@@ -665,11 +666,18 @@
                                                                   Expanded="GroupExpander_ExpandedChanged"
                                                                   Collapsed="GroupExpander_ExpandedChanged">
                                                             <Expander.Header>
-                                                                <TextBlock Text="{Binding Name}"
-                                                                           FontSize="11.5"
-                                                                           FontWeight="SemiBold"
-                                                                           Foreground="#8A97AA"
-                                                                           TextTrimming="CharacterEllipsis" />
+                                                                <DockPanel TextBlock.Foreground="#8A97AA">
+                                                                    <TextBlock DockPanel.Dock="Right"
+                                                                               Margin="8,0,0,0"
+                                                                               VerticalAlignment="Center"
+                                                                               FontSize="11"
+                                                                               Text="{Binding Converter={StaticResource SessionGroupSummaryConverter}}" />
+                                                                    <TextBlock Text="{Binding Name}"
+                                                                               ToolTip="{Binding Name}"
+                                                                               FontSize="11.5"
+                                                                               FontWeight="SemiBold"
+                                                                               TextTrimming="CharacterEllipsis" />
+                                                                </DockPanel>
                                                             </Expander.Header>
                                                             <ItemsPresenter Margin="0,5,0,0" />
                                                         </Expander>

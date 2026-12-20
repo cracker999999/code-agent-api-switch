@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using APISwitch.Services;
 
 namespace APISwitch.Models;
 
@@ -13,7 +14,7 @@ public sealed class SessionListItem : INotifyPropertyChanged
         string title,
         string projectGroupName,
         string secondaryText,
-        string fileSize,
+        long fileSizeBytes,
         int depth,
         bool isVisible,
         IReadOnlyList<SessionListItem> children)
@@ -22,7 +23,8 @@ public sealed class SessionListItem : INotifyPropertyChanged
         Title = title;
         ProjectGroupName = projectGroupName;
         SecondaryText = secondaryText;
-        FileSize = fileSize;
+        FileSizeBytes = fileSizeBytes;
+        FileSize = SessionListBuilder.FormatFileSize(fileSizeBytes);
         IndentWidth = depth * 14d;
         _isVisible = isVisible;
         Children = children;
@@ -37,6 +39,8 @@ public sealed class SessionListItem : INotifyPropertyChanged
     public string ProjectGroupName { get; }
 
     public string SecondaryText { get; }
+
+    public long FileSizeBytes { get; }
 
     public string FileSize { get; }
 

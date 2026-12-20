@@ -20,6 +20,20 @@ public static class SessionListBuilder
             : $"会话列表 ({sessionCount - subagentCount} 主会话 · {subagentCount} subagent)";
     }
 
+    public static string BuildGroupSummary(IEnumerable<SessionListItem> items)
+    {
+        var count = 0;
+        long totalBytes = 0;
+        // 分组已平铺所有命中项，折叠的子会话也只计一次；先按字节求和再舍入。
+        foreach (var item in items)
+        {
+            count++;
+            totalBytes += item.FileSizeBytes;
+        }
+
+        return $"{count} 个 · {FormatFileSize(totalBytes)}";
+    }
+
     public static List<SessionListItem> FilterItems(
         IReadOnlyList<SessionListItem> items,
         string keyword)
@@ -41,7 +55,7 @@ public static class SessionListBuilder
                 item.Title,
                 item.ProjectGroupName,
                 item.SecondaryText,
-                item.FileSize,
+                item.FileSizeBytes,
                 depth: 0,
                 isVisible: true,
                 children: Array.Empty<SessionListItem>()))
@@ -56,7 +70,7 @@ public static class SessionListBuilder
                 BuildDisplayTitle(session),
                 BuildProjectGroupName(session),
                 FormatRelativeTime(session.LastActiveAt),
-                FormatFileSize(GetSessionFileLength(session.SourcePath)),
+                GetSessionFileLength(session.SourcePath),
                 depth: 0,
                 isVisible: true,
                 children: Array.Empty<SessionListItem>()))
@@ -103,7 +117,7 @@ public static class SessionListBuilder
             BuildDisplayTitle(node.Session),
             projectGroupName,
             secondaryText,
-            FormatFileSize(GetSessionFileLength(node.Session.SourcePath)),
+            GetSessionFileLength(node.Session.SourcePath),
             depth,
             isVisible,
             children);

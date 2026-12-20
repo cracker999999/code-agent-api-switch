@@ -89,6 +89,7 @@ internal static class Program
             CodexExecPlansIgnoreExamples();
             UnmatchedToolCallsStayVisible();
             SessionFileSizeSwitchesToMbAt1000Kb();
+            SessionGroupSummaryCountsMatchedFilesOnce();
             MarkdownRenderingMatchesCommonMark();
 #if !AVALONIA
             SessionDetailsScrollWithinLongMessages();
@@ -662,6 +663,17 @@ internal static class Program
         Assert(SessionListBuilder.FormatFileSize((long)(999.96 * 1024)) == "1.0 MB", "四舍五入后达到 1000.0 KB 应换算为 MB。");
         Assert(SessionListBuilder.FormatFileSize(1000 * 1024) == "1.0 MB", "等于 1000 KB 应换算为 MB。");
         Assert(SessionListBuilder.FormatFileSize(1024 * 1024) == "1.0 MB", "1024 KB 应显示 1.0 MB。");
+    }
+
+    private static void SessionGroupSummaryCountsMatchedFilesOnce()
+    {
+        // 两项单独显示均为 1.0 KB，按原始字节相加后应为 2.1 KB。
+        var child = new SessionListItem(new() { IsSubagent = true }, "child", "demo", "", 1060, 1, false, []);
+        var root = new SessionListItem(new(), "root", "demo", "", 1060, 0, true, [child]);
+        List<SessionListItem> items = [root, child];
+        Assert(SessionListBuilder.BuildGroupSummary(items) == "2 个 · 2.1 KB", "折叠的子会话应计入一次，按字节汇总后再舍入。");
+        var matches = SessionListBuilder.FilterItems(items, "child");
+        Assert(SessionListBuilder.BuildGroupSummary(matches) == "1 个 · 1.0 KB", "搜索后只统计匹配会话的数量和大小。");
     }
 
     private static void MarkdownRenderingMatchesCommonMark()

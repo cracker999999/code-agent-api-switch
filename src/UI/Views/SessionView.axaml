@@ -459,7 +459,15 @@
                   <DataTemplate>
                     <Expander Classes="session-group-expander" IsExpanded="{Binding IsExpanded, Mode=TwoWay}">
                       <Expander.Header>
-                        <TextBlock Classes="session-group-title" Text="{Binding GroupName}" />
+                        <Grid ColumnDefinitions="*,Auto">
+                          <TextBlock Classes="session-group-title" Text="{Binding GroupName}" ToolTip.Tip="{Binding GroupName}" />
+                          <TextBlock Grid.Column="1"
+                                     Margin="8,0,0,0"
+                                     VerticalAlignment="Center"
+                                     FontSize="11"
+                                     Foreground="#8A97AA"
+                                     Text="{Binding Summary}" />
+                        </Grid>
                       </Expander.Header>
                       <ListBox ItemsSource="{Binding Items}"
                                Classes="session-items"

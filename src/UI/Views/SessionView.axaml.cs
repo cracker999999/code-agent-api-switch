@@ -1060,9 +1060,11 @@ public partial class SessionView : UserControl
         {
             GroupName = groupName;
             Items = items;
+            Summary = SessionListBuilder.BuildGroupSummary(items);
         }
 
         public string GroupName { get; }
+        public string Summary { get; }
         public List<SessionListItem> Items { get; }
         public bool IsExpanded { get; set; }
     }
