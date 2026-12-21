@@ -324,7 +324,11 @@
       <Setter Property="Stroke" Value="#3166C4" />
     </Style>
 
-    <!-- 晴空冰川 Markdown 样式（覆盖 MarkdownStyle.GithubLike 默认脏灰块与紫蓝行内代码） -->
+    <!-- 晴空冰川 Markdown 样式（覆盖 MarkdownStyle.GithubLike 默认脏灰块、紫蓝行内代码与青色选中高亮） -->
+    <Style Selector=".Markdown_Avalonia_MarkdownViewer ctxt|CTextBlock">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="SelectionBrush" Value="#BBD6FB" />
+    </Style>
     <Style Selector=".Markdown_Avalonia_MarkdownViewer ctxt|CCode">
       <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, monospace" />
       <Setter Property="Foreground" Value="#2854A3" />

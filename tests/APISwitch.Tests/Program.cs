@@ -11,7 +11,10 @@ using APISwitch.Services.Parsers;
 #if AVALONIA
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
+using ColorTextBlock.Avalonia;
 using SessionView = APISwitch.UI.Views.SessionView;
 #else
 using System.Windows;
@@ -768,6 +771,36 @@ internal static class Program
             var copied = emojiBox.Selection.Text;
             Assert(copied.Contains("🔴 1. 急跳后快速反弹，实盘可能漏撤单") && copied.Contains("✅ ⚠️ 🚀 12:30:00"),
                    $"全选复制应保留原 emoji 字符：{copied}");
+        }
+        finally
+        {
+            window.Close();
+        }
+#else
+        var (window, view) = CreateSessionHost("grok");
+        window.Show();
+        try
+        {
+            var messages = new List<SessionMessage>
+            {
+                new() { Role = "assistant", Content = "要改，主要同步：\n\n1. `行为`：在 `Terminal` 中执行。" }
+            };
+            typeof(SessionView).GetMethod("RenderMessages", PrivateInstance)!.Invoke(view, [messages]);
+            PumpDispatcher();
+
+            var textBlocks = view.GetVisualDescendants().OfType<CTextBlock>().ToList();
+            Assert(textBlocks.Count > 0, "Avalonia Markdown 应渲染出 CTextBlock。");
+
+            var bodyBlock = textBlocks.First(tb => tb.Content.OfType<CCode>().Any());
+            Assert(Math.Abs(bodyBlock.FontSize - 13) < 0.01, $"Markdown 正文字号应为 13，实际：{bodyBlock.FontSize}");
+            var selColor = (bodyBlock.SelectionBrush as ISolidColorBrush)?.Color;
+            Assert(selColor == Color.Parse("#BBD6FB"), $"Markdown 选中高亮应为 #BBD6FB，实际：{selColor}");
+
+            var codeInline = bodyBlock.Content.OfType<CCode>().First();
+            var codeFg = (codeInline.Foreground as ISolidColorBrush)?.Color;
+            var codeBg = (codeInline.Background as ISolidColorBrush)?.Color;
+            Assert(codeFg == Color.Parse("#2854A3"), $"行内代码前景色应为 #2854A3，实际：{codeFg}");
+            Assert(codeBg == Color.Parse("#EBF3FE"), $"行内代码背景色应为 #EBF3FE，实际：{codeBg}");
         }
         finally
         {

@@ -13,6 +13,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
+using Avalonia.Styling;
 
 namespace APISwitch.UI.Views;
 
@@ -44,6 +45,9 @@ public partial class SessionView : UserControl
     {
         _currentProviderId = SessionService.NormalizeProviderId(initialProviderId);
         InitializeComponent();
+        // 将 GithubLike 置于 UserControl.Styles 最前面作为底盘，确保 axaml 中的晴空冰川覆盖样式生效，
+        // 避免挂在 MarkdownScrollViewer 自身时以子级高优先级压死外层自定义样式。
+        Styles.Insert(0, Markdown.Avalonia.MarkdownStyle.GithubLike);
         _collapsedChevronGeometry = (Geometry)Resources["ChevronRightGeometry"]!;
         _expandedChevronGeometry = (Geometry)Resources["ChevronDownGeometry"]!;
         // 使用 FuncDataTemplate 在虚拟化面板 Measure 阶段同步生成真实控件，避免 0 高触发全量实例化。
@@ -646,7 +650,9 @@ public partial class SessionView : UserControl
                     }
                 })
             },
-            MarkdownStyle = Markdown.Avalonia.MarkdownStyle.GithubLike,
+            // 传入空 Styles 禁用内置默认主题，统一走 SessionView.Styles 中的 GithubLike + 晴空冰川覆盖样式。
+            MarkdownStyle = new Styles(),
+            SelectionBrush = CreateBrush("#BBD6FB"),
             SelectionEnabled = true,
             Markdown = SessionMessageViewBuilder.PrepareMarkdownForRendering(content)
         };
