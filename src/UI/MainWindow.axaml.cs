@@ -192,7 +192,13 @@ public partial class MainWindow : Window
             SubPageHost.IsVisible = false;
             ProvidersPage.IsVisible = true;
             Title = "APISwitch";
-            LoadProviders();
+            // ProvidersPage 切走时仅隐藏未销毁，且所有增删改与设置保存均已即时刷新，仅首次未加载时兜底拉取。
+            if (!_initialProvidersLoaded)
+            {
+                _initialProvidersLoaded = true;
+                LoadProviders();
+            }
+
             return;
         }
 

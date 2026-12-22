@@ -172,7 +172,7 @@ public partial class MainWindow : Window
             SubPageHost.Visibility = Visibility.Collapsed;
             ProvidersPage.Visibility = Visibility.Visible;
             Title = "APISwitch";
-            LoadProviders();
+            // ProvidersPage 切走时仅隐藏未销毁，且所有增删改与设置保存均已即时刷新，切回无需全量重建卡片。
             return;
         }
 
