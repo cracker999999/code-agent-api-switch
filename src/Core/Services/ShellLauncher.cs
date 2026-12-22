@@ -88,7 +88,7 @@ public static class ShellLauncher
     [DllImport("shell32.dll", ExactSpelling = true, PreserveSig = false)]
     private static extern void SHOpenFolderAndSelectItems(IntPtr itemIdList, uint itemCount, IntPtr items, uint flags);
 
-    public static OpenTerminalResult OpenTerminalCommand(string command, string? workingDirectory = null)
+    public static OpenTerminalResult OpenTerminalCommand(string command, string? workingDirectory = null, string? tabColor = null)
     {
         if (string.IsNullOrWhiteSpace(command))
         {
@@ -108,7 +108,7 @@ public static class ShellLauncher
                     "Microsoft", "WindowsApps", "wt.exe");
                 // Windows 这里必须传真实目录，不能传 %V 这类仅限资源管理器上下文菜单的占位符。
                 // 在最近使用的管理员终端中新增标签页；没有管理员窗口时由 Windows Terminal 新建。
-                Process.Start(new ProcessStartInfo
+                var startInfo = new ProcessStartInfo
                 {
                     FileName = File.Exists(terminalPath) ? terminalPath : "wt.exe",
                     ArgumentList =
@@ -118,7 +118,13 @@ public static class ShellLauncher
                     },
                     UseShellExecute = true,
                     Verb = "runas",
-                });
+                };
+                if (!string.IsNullOrWhiteSpace(tabColor))
+                {
+                    startInfo.ArgumentList.Insert(5, "--tabColor");
+                    startInfo.ArgumentList.Insert(6, tabColor);
+                }
+                Process.Start(startInfo);
                 return new OpenTerminalResult(OpenTerminalStatus.Ok, null);
             }
 

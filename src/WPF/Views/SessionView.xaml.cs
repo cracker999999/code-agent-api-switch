@@ -326,7 +326,10 @@ public partial class SessionView : System.Windows.Controls.UserControl
 
         // 交互式 CLI 必须在独立终端里运行，否则用户看不到输入输出。
         var (command, workingDirectory) = SessionService.BuildResumeCommand(_selectedSession);
-        var result = ShellLauncher.OpenTerminalCommand(command, workingDirectory);
+        var tabColor = SessionService.IsClaude(_selectedSession.ProviderId)
+            ? "#D97757"
+            : SessionService.IsCodex(_selectedSession.ProviderId) ? "#7A9DFF" : null;
+        var result = ShellLauncher.OpenTerminalCommand(command, workingDirectory, tabColor);
         if (result.Status == OpenTerminalStatus.Ok)
         {
             return;
