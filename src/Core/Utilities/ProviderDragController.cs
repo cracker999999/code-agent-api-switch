@@ -223,24 +223,61 @@ public sealed class ProviderDragController
     {
         ClearGeometry();
 
-        var previousBottom = 0d;
+        // 虚拟化列表只有可见容器会返回真实几何，先收集可见项，再按需推算未实例化项。
+        var measured = new List<(int Index, ProviderCardGeometry Geometry)>();
         for (var index = 0; index < providerCount; index++)
         {
-            var geometry = _getCardGeometry(index);
-            if (geometry is null)
+            if (_getCardGeometry(index) is { } geometry)
             {
-                ClearGeometry();
-                return false;
+                measured.Add((index, geometry));
             }
-
-            var top = geometry.Value.Top;
-            var bottom = top + geometry.Value.Height;
-            _cardMidpoints.Add((top + bottom) / 2);
-            _insertionEdges.Add(index == 0 ? top : (previousBottom + top) / 2);
-            previousBottom = bottom;
         }
 
-        _insertionEdges.Add(previousBottom);
+        if (measured.Count == 0)
+        {
+            return false;
+        }
+
+        if (measured.Count == providerCount)
+        {
+            var previousBottom = 0d;
+            for (var index = 0; index < providerCount; index++)
+            {
+                var top = measured[index].Geometry.Top;
+                var bottom = top + measured[index].Geometry.Height;
+                _cardMidpoints.Add((top + bottom) / 2);
+                _insertionEdges.Add(index == 0 ? top : (previousBottom + top) / 2);
+                previousBottom = bottom;
+            }
+
+            _insertionEdges.Add(previousBottom);
+            return true;
+        }
+
+        // 备用供应商卡片均为等高单行双排布局：用最远两张实测卡片计算行步长（含间距），以首个可见卡片为锚点推算全部槽位。
+        var first = measured[0];
+        var last = measured[^1];
+        var cardHeight = first.Geometry.Height;
+        var step = measured.Count >= 2
+            ? (last.Geometry.Top - first.Geometry.Top) / (last.Index - first.Index)
+            : cardHeight;
+        if (step <= 0)
+        {
+            return false;
+        }
+
+        var originTop = first.Geometry.Top - first.Index * step;
+        var prevBottom = 0d;
+        for (var index = 0; index < providerCount; index++)
+        {
+            var top = originTop + index * step;
+            var bottom = top + cardHeight;
+            _cardMidpoints.Add((top + bottom) / 2);
+            _insertionEdges.Add(index == 0 ? top : (prevBottom + top) / 2);
+            prevBottom = bottom;
+        }
+
+        _insertionEdges.Add(prevBottom);
         return true;
     }
 

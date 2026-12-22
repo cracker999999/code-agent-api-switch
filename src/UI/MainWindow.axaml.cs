@@ -43,6 +43,7 @@ public partial class MainWindow : Window
 
     private WorkspacePage _currentPage = WorkspacePage.Providers;
     private int _currentToolType;
+    private readonly List<Provider>[] _providersByTool = [[], [], []];
     private List<Provider> _allProviders = [];
     private Provider? _activeProvider;
     // 测试状态按供应商 Id 记在窗口上，搜索过滤或刷新重建列表后按钮仍能恢复为“测试中”。
@@ -286,7 +287,8 @@ public partial class MainWindow : Window
         }
 
         _currentToolType = toolType;
-        LoadProviders();
+        ProvidersScrollViewer.ScrollToHome();
+        ApplyCurrentToolView(refreshTray: false);
     }
 
     // ==================== 窗内右侧抽屉（新增 / 编辑供应商） ====================
@@ -809,12 +811,11 @@ public partial class MainWindow : Window
     private void UpdateProviderDragTarget(DragEventArgs e)
     {
         var viewportPosition = e.GetPosition(ProvidersScrollViewer);
-        var contentPosition = e.GetPosition(ProvidersItemsControl);
         _providerDragController.UpdateTarget(
             LoadedProviders,
             viewportPosition.X,
             viewportPosition.Y,
-            contentPosition.Y);
+            viewportPosition.Y + ProvidersScrollViewer.Offset.Y);
     }
 
     private static bool TryGetDraggedProviderId(IDataTransfer data, out int providerId)
@@ -829,13 +830,13 @@ public partial class MainWindow : Window
             .GetSelfAndVisualDescendants()
             .OfType<Border>()
             .FirstOrDefault(item => item.Name == "ProviderCard");
-        var cardTop = card?.TranslatePoint(new Point(0, 0), ProvidersItemsControl);
+        var cardTop = card?.TranslatePoint(new Point(0, 0), ProvidersScrollViewer);
         if (card is null || cardTop is null)
         {
             return null;
         }
 
-        return new ProviderCardGeometry(cardTop.Value.Y, card.Bounds.Height);
+        return new ProviderCardGeometry(cardTop.Value.Y + ProvidersScrollViewer.Offset.Y, card.Bounds.Height);
     }
 
     private ProviderDragScrollState GetProviderDragScrollState()
@@ -898,10 +899,18 @@ public partial class MainWindow : Window
 
     private void LoadProviders()
     {
+        _providersByTool[0] = _databaseService.GetProviders(0);
+        _providersByTool[1] = _databaseService.GetProviders(1);
+        _providersByTool[2] = _databaseService.GetProviders(2);
+        ApplyCurrentToolView(refreshTray: true);
+    }
+
+    private void ApplyCurrentToolView(bool refreshTray)
+    {
         _providerDragController.ClearGeometry();
-        var codexList = _databaseService.GetProviders(0);
-        var claudeList = _databaseService.GetProviders(1);
-        var grokList = _databaseService.GetProviders(2);
+        var codexList = _providersByTool[0];
+        var claudeList = _providersByTool[1];
+        var grokList = _providersByTool[2];
 
         UpdateRouteTile(0, codexList, CodexRouteTile, CodexTileHeader, CodexTileDot, CodexTileCount, CodexTileName, CodexTileModel);
         UpdateRouteTile(1, claudeList, ClaudeRouteTile, ClaudeTileHeader, ClaudeTileDot, ClaudeTileCount, ClaudeTileName, ClaudeTileModel);
@@ -926,7 +935,7 @@ public partial class MainWindow : Window
         UpdateActiveHeroCard();
         ApplySearchFilter();
 
-        if (global::Avalonia.Application.Current is App app)
+        if (refreshTray && global::Avalonia.Application.Current is App app)
         {
             app.RefreshTrayTooltip(_databaseService);
         }

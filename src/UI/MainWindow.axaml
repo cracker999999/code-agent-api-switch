@@ -92,6 +92,10 @@
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Foreground" Value="{StaticResource AccentTextBrush}" />
     </Style>
+
+    <Style Selector="ItemsControl#ProvidersItemsControl > ContentPresenter">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+    </Style>
   </Window.Styles>
 
   <Grid ColumnDefinitions="70,*">
@@ -369,7 +373,7 @@
           </Button>
         </Grid>
 
-        <!-- 备用供应商列表 -->
+        <!-- 备用供应商列表（虚拟化复用容器，避免数十条线路切换时一次性实例化数千控件） -->
         <ScrollViewer x:Name="ProvidersScrollViewer"
                       Grid.Row="3"
                       VerticalScrollBarVisibility="Auto"
@@ -377,6 +381,11 @@
                       Padding="0"
                       Margin="0">
           <ItemsControl x:Name="ProvidersItemsControl" Margin="0,0,4,0">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <VirtualizingStackPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="models:Provider">
                 <Border x:Name="ProviderCard"

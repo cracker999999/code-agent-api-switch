@@ -50,8 +50,10 @@ public partial class MainWindow : Window
 
     private WorkspacePage _currentPage = WorkspacePage.Providers;
     private int _currentToolType;
+    private readonly List<Provider>[] _providersByTool = [[], [], []];
     private List<Provider> _allProviders = [];
     private Provider? _activeProvider;
+    private ScrollViewer? _providersScrollViewer;
     // 测试状态按供应商 Id 记在窗口上，搜索过滤或刷新重建列表后按钮仍能恢复为“测试中”。
     private readonly HashSet<int> _testingProviderIds = [];
     private string _searchKeyword = string.Empty;
@@ -260,7 +262,8 @@ public partial class MainWindow : Window
         }
 
         _currentToolType = toolType;
-        LoadProviders();
+        ProvidersScrollViewer?.ScrollToTop();
+        ApplyCurrentToolView(refreshTray: false);
     }
 
     // ==================== 窗内右侧抽屉（新增 / 编辑供应商） ====================
@@ -863,15 +866,22 @@ public partial class MainWindow : Window
         _providerDragController.EndDrag();
     }
 
+    private ScrollViewer? ProvidersScrollViewer =>
+        _providersScrollViewer ??= ProvidersItemsControl.Template?.FindName("PART_ProvidersScrollViewer", ProvidersItemsControl) as ScrollViewer;
+
     private void UpdateProviderDragTarget(DragEventArgs e)
     {
-        var viewportPosition = e.GetPosition(ProvidersScrollViewer);
-        var contentPosition = e.GetPosition(ProvidersItemsControl);
+        if (ProvidersScrollViewer is not { } scrollViewer)
+        {
+            return;
+        }
+
+        var viewportPosition = e.GetPosition(scrollViewer);
         _providerDragController.UpdateTarget(
             LoadedProviders,
             viewportPosition.X,
             viewportPosition.Y,
-            contentPosition.Y);
+            viewportPosition.Y + scrollViewer.VerticalOffset);
     }
 
     private static bool TryGetDraggedProviderId(System.Windows.IDataObject data, out int providerId)
@@ -885,7 +895,8 @@ public partial class MainWindow : Window
 
     private ProviderCardGeometry? GetProviderCardGeometry(int index)
     {
-        if (ProvidersItemsControl.ItemContainerGenerator.ContainerFromIndex(index) is not ContentPresenter container)
+        if (ProvidersScrollViewer is not { } scrollViewer ||
+            ProvidersItemsControl.ItemContainerGenerator.ContainerFromIndex(index) is not ContentPresenter container)
         {
             return null;
         }
@@ -896,17 +907,23 @@ public partial class MainWindow : Window
             return null;
         }
 
-        var top = card.TranslatePoint(new Point(0, 0), ProvidersItemsControl).Y;
+        // VirtualizingStackPanel 的容器位于视口坐标系，加上 VerticalOffset 换算为统一内容坐标。
+        var top = card.TranslatePoint(new Point(0, 0), scrollViewer).Y + scrollViewer.VerticalOffset;
         return new ProviderCardGeometry(top, card.ActualHeight);
     }
 
     private ProviderDragScrollState GetProviderDragScrollState()
     {
+        if (ProvidersScrollViewer is not { } scrollViewer)
+        {
+            return default;
+        }
+
         return new ProviderDragScrollState(
-            ProvidersScrollViewer.ActualWidth,
-            ProvidersScrollViewer.ActualHeight,
-            ProvidersScrollViewer.VerticalOffset,
-            ProvidersScrollViewer.ScrollableHeight,
+            scrollViewer.ActualWidth,
+            scrollViewer.ActualHeight,
+            scrollViewer.VerticalOffset,
+            scrollViewer.ScrollableHeight,
             ProviderDropInsertionIndicator.Height);
     }
 
@@ -942,13 +959,19 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (ProvidersScrollViewer is not { } scrollViewer)
+        {
+            _providerAutoScrollTimer.Stop();
+            return;
+        }
+
         if (direction < 0)
         {
-            ProvidersScrollViewer.LineUp();
+            scrollViewer.LineUp();
         }
         else
         {
-            ProvidersScrollViewer.LineDown();
+            scrollViewer.LineDown();
         }
 
         // LineUp/LineDown 在后续布局阶段才更新 VerticalOffset，延后到布局完成后再换算插入槽位。
@@ -967,10 +990,18 @@ public partial class MainWindow : Window
 
     private void LoadProviders()
     {
+        _providersByTool[0] = _databaseService.GetProviders(0);
+        _providersByTool[1] = _databaseService.GetProviders(1);
+        _providersByTool[2] = _databaseService.GetProviders(2);
+        ApplyCurrentToolView(refreshTray: true);
+    }
+
+    private void ApplyCurrentToolView(bool refreshTray)
+    {
         _providerDragController.ClearGeometry();
-        var codexList = _databaseService.GetProviders(0);
-        var claudeList = _databaseService.GetProviders(1);
-        var grokList = _databaseService.GetProviders(2);
+        var codexList = _providersByTool[0];
+        var claudeList = _providersByTool[1];
+        var grokList = _providersByTool[2];
 
         UpdateRouteTile(0, codexList, CodexRouteTile, CodexTileHeader, CodexTileDot, CodexTileCount, CodexTileName, CodexTileModel);
         UpdateRouteTile(1, claudeList, ClaudeRouteTile, ClaudeTileHeader, ClaudeTileDot, ClaudeTileCount, ClaudeTileName, ClaudeTileModel);
@@ -995,7 +1026,7 @@ public partial class MainWindow : Window
         UpdateActiveHeroCard();
         ApplySearchFilter();
 
-        if (System.Windows.Application.Current is App app)
+        if (refreshTray && System.Windows.Application.Current is App app)
         {
             app.RefreshTrayTooltip();
         }

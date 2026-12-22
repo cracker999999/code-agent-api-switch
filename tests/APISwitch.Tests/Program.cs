@@ -8,6 +8,7 @@ using System.Text.Json;
 using APISwitch.Models;
 using APISwitch.Services;
 using APISwitch.Services.Parsers;
+using APISwitch.Utilities;
 #if AVALONIA
 using Avalonia;
 using Avalonia.Controls;
@@ -94,6 +95,7 @@ internal static class Program
             UnmatchedToolCallsStayVisible();
             SessionFileSizeSwitchesToMbAt1000Kb();
             SessionGroupSummaryCountsMatchedFilesOnce();
+            ProviderDragControllerHandlesVirtualizedList();
             MarkdownRenderingMatchesCommonMark();
 #if !AVALONIA
             SessionDetailsScrollWithinLongMessages();
@@ -829,6 +831,34 @@ internal static class Program
             window.Close();
         }
 #endif
+    }
+
+    private static void ProviderDragControllerHandlesVirtualizedList()
+    {
+        var providers = Enumerable.Range(0, 63)
+            .Select(i => new Provider { Id = i + 1, ToolType = 0, Name = $"P{i}" })
+            .ToList();
+        const double cardHeight = 68;
+        const double step = 76; // 68px 卡片 + 8px 间距
+        var verticalOffset = 10 * step;
+        double? indicator = null;
+
+        var controller = new ProviderDragController(
+            // 仅模拟第 10..17 张卡片处于虚拟化可见区间
+            index => index is >= 10 and <= 17 ? new ProviderCardGeometry(index * step, cardHeight) : null,
+            () => new ProviderDragScrollState(600, 500, verticalOffset, 63 * step - 500, 2),
+            offset => indicator = offset);
+
+        controller.BeginHandlePress(10, 10);
+        Assert(controller.TryStartDrag(providers[12], 10, 30), "拖拽超过阈值后应启动拖拽。");
+
+        // 滚到第 55 张卡片下半段，验证推算的插入槽位和目标索引准确。
+        verticalOffset = 52 * step;
+        var targetContentY = 55 * step + cardHeight * 0.75;
+        controller.UpdateTarget(providers, 100, targetContentY - verticalOffset, targetContentY);
+        var move = controller.GetPendingMove(providers);
+        Assert(move is { ProviderId: 13, DestinationIndex: 55 }, $"虚拟化拖拽目标索引错误：{move}");
+        Assert(indicator.HasValue, "虚拟化拖拽应正常显示插入指示线。");
     }
 
     private static List<SessionMessage> LoadTestMessages(ISessionParser parser, string jsonl)

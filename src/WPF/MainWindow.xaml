@@ -542,15 +542,30 @@
                     </Button>
                 </Grid>
 
-                <!-- 备用供应商列表 -->
-                <ScrollViewer Grid.Row="3"
-                              x:Name="ProvidersScrollViewer"
-                              VerticalScrollBarVisibility="Auto"
-                              HorizontalScrollBarVisibility="Hidden"
-                              Padding="0"
-                              Margin="0">
-                    <ItemsControl x:Name="ProvidersItemsControl" Margin="0,0,4,0">
-                        <ItemsControl.ItemTemplate>
+                <!-- 备用供应商列表（虚拟化复用容器，避免数十条线路切换时一次性实例化数千控件） -->
+                <ItemsControl Grid.Row="3"
+                              x:Name="ProvidersItemsControl"
+                              VirtualizingPanel.IsVirtualizing="True"
+                              VirtualizingPanel.VirtualizationMode="Recycling"
+                              VirtualizingPanel.ScrollUnit="Pixel"
+                              ScrollViewer.CanContentScroll="True">
+                    <ItemsControl.Template>
+                        <ControlTemplate TargetType="ItemsControl">
+                            <ScrollViewer x:Name="PART_ProvidersScrollViewer"
+                                          Padding="0,0,4,0"
+                                          CanContentScroll="True"
+                                          VerticalScrollBarVisibility="Auto"
+                                          HorizontalScrollBarVisibility="Hidden">
+                                <ItemsPresenter />
+                            </ScrollViewer>
+                        </ControlTemplate>
+                    </ItemsControl.Template>
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <VirtualizingStackPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type models:Provider}">
                                 <Border x:Name="ProviderCard"
                                         Style="{StaticResource ProviderCardBorderStyle}"
@@ -678,8 +693,7 @@
                                 </Border>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
+                </ItemsControl>
 
                 <TextBlock x:Name="EmptyListTextBlock"
                            Grid.Row="3"
