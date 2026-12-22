@@ -163,63 +163,111 @@
       <Setter Property="Background" Value="{StaticResource WinSurfaceBrush}" />
     </Style>
 
+    <Style Selector="SelectableTextBlock">
+      <Setter Property="SelectionBrush" Value="#BBD6FB" />
+    </Style>
+    <Style Selector="TextBox">
+      <Setter Property="SelectionBrush" Value="#BBD6FB" />
+      <Setter Property="SelectionForegroundBrush" Value="{StaticResource TextPrimaryBrush}" />
+    </Style>
+
     <Style Selector="ScrollViewer">
       <Setter Property="AllowAutoHide" Value="False" />
     </Style>
 
+    <!-- 全局滚动条样式：与 WPF 版保持一致，无轨道背景、无两端箭头、无悬停膨胀动画 -->
+    <Style Selector="ScrollBar /template/ RepeatButton.scroll-page-btn">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="Transparent" />
+        </ControlTemplate>
+      </Setter>
+    </Style>
     <Style Selector="ScrollBar:vertical">
       <Setter Property="Width" Value="10" />
       <Setter Property="MinWidth" Value="10" />
       <Setter Property="MaxWidth" Value="10" />
       <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Grid Background="{TemplateBinding Background}">
+            <Track x:Name="PART_Track"
+                   Orientation="Vertical"
+                   IsDirectionReversed="True"
+                   Minimum="{TemplateBinding Minimum}"
+                   Maximum="{TemplateBinding Maximum}"
+                   Value="{TemplateBinding Value, Mode=TwoWay}"
+                   ViewportSize="{TemplateBinding ViewportSize}">
+              <Track.DecreaseButton>
+                <RepeatButton Name="PART_PageUpButton" Classes="scroll-page-btn" />
+              </Track.DecreaseButton>
+              <Track.IncreaseButton>
+                <RepeatButton Name="PART_PageDownButton" Classes="scroll-page-btn" />
+              </Track.IncreaseButton>
+              <Track.Thumb>
+                <!-- 上下留 2px 余量：Avalonia Track 滚到底部时舍入误差可使 Bottom 超出 1px，避免被 ClipToBounds 切平底部圆角 -->
+                <Thumb MinHeight="30">
+                  <Thumb.Template>
+                    <ControlTemplate>
+                      <Border x:Name="ThumbBorder"
+                              CornerRadius="3"
+                              Background="#CDD7E4"
+                              Margin="2,2" />
+                    </ControlTemplate>
+                  </Thumb.Template>
+                </Thumb>
+              </Track.Thumb>
+            </Track>
+          </Grid>
+        </ControlTemplate>
+      </Setter>
     </Style>
-
     <Style Selector="ScrollBar:horizontal">
       <Setter Property="Height" Value="10" />
       <Setter Property="MinHeight" Value="10" />
       <Setter Property="MaxHeight" Value="10" />
       <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Grid Background="{TemplateBinding Background}">
+            <Track x:Name="PART_Track"
+                   Orientation="Horizontal"
+                   Minimum="{TemplateBinding Minimum}"
+                   Maximum="{TemplateBinding Maximum}"
+                   Value="{TemplateBinding Value, Mode=TwoWay}"
+                   ViewportSize="{TemplateBinding ViewportSize}">
+              <Track.DecreaseButton>
+                <RepeatButton Name="PART_PageUpButton" Classes="scroll-page-btn" />
+              </Track.DecreaseButton>
+              <Track.IncreaseButton>
+                <RepeatButton Name="PART_PageDownButton" Classes="scroll-page-btn" />
+              </Track.IncreaseButton>
+              <Track.Thumb>
+                <Thumb MinWidth="30">
+                  <Thumb.Template>
+                    <ControlTemplate>
+                      <Border x:Name="ThumbBorder"
+                              CornerRadius="3"
+                              Background="#CDD7E4"
+                              Margin="2,2" />
+                    </ControlTemplate>
+                  </Thumb.Template>
+                </Thumb>
+              </Track.Thumb>
+            </Track>
+          </Grid>
+        </ControlTemplate>
+      </Setter>
     </Style>
-
-    <!-- 隐藏滚动条两端的箭头按钮，使滑块可以到达轨道顶端和底端 -->
-    <Style Selector="ScrollBar /template/ RepeatButton#PART_LineUpButton">
-      <Setter Property="IsVisible" Value="False" />
-      <Setter Property="Height" Value="0" />
-      <Setter Property="MinHeight" Value="0" />
-      <Setter Property="Width" Value="0" />
-      <Setter Property="MinWidth" Value="0" />
-    </Style>
-    <Style Selector="ScrollBar /template/ RepeatButton#PART_LineDownButton">
-      <Setter Property="IsVisible" Value="False" />
-      <Setter Property="Height" Value="0" />
-      <Setter Property="MinHeight" Value="0" />
-      <Setter Property="Width" Value="0" />
-      <Setter Property="MinWidth" Value="0" />
-    </Style>
-
-    <!-- 滑块最小尺寸，避免内容过长时滑块被压缩到难以拖动 -->
-    <Style Selector="ScrollBar:vertical /template/ Thumb">
-      <Setter Property="MinHeight" Value="30" />
-      <Setter Property="RenderTransform" Value="none" />
-    </Style>
-    <Style Selector="ScrollBar:horizontal /template/ Thumb">
-      <Setter Property="MinWidth" Value="30" />
-      <Setter Property="RenderTransform" Value="none" />
-    </Style>
-    <Style Selector="ScrollBar:vertical /template/ Thumb /template/ Border">
-      <Setter Property="Margin" Value="2,0" />
-      <Setter Property="CornerRadius" Value="3" />
-      <Setter Property="Background" Value="#CDD7E4" />
-    </Style>
-    <Style Selector="ScrollBar:horizontal /template/ Thumb /template/ Border">
-      <Setter Property="Margin" Value="0,2" />
-      <Setter Property="CornerRadius" Value="3" />
-      <Setter Property="Background" Value="#CDD7E4" />
-    </Style>
-    <Style Selector="ScrollBar:vertical /template/ Thumb:pointerover /template/ Border">
+    <Style Selector="ScrollBar /template/ Thumb:pointerover /template/ Border#ThumbBorder">
       <Setter Property="Background" Value="#AFBFD3" />
     </Style>
-    <Style Selector="ScrollBar:horizontal /template/ Thumb:pointerover /template/ Border">
+    <Style Selector="ScrollBar /template/ Thumb:pressed /template/ Border#ThumbBorder">
       <Setter Property="Background" Value="#AFBFD3" />
     </Style>
   </Application.Styles>

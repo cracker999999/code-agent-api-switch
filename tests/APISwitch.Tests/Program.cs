@@ -11,6 +11,7 @@ using APISwitch.Services.Parsers;
 #if AVALONIA
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -34,8 +35,7 @@ internal static class Program
         try
         {
 #if AVALONIA
-            AppBuilder.Configure<Application>().UsePlatformDetect().SetupWithoutStarting();
-            Application.Current!.Styles.Add(new Avalonia.Themes.Fluent.FluentTheme());
+            AppBuilder.Configure<APISwitch.UI.App>().UsePlatformDetect().SetupWithoutStarting();
 #else
             var application = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             application.Resources["SearchTextBoxStyle"] = new Style(typeof(TextBox));
@@ -783,10 +783,32 @@ internal static class Program
         {
             var messages = new List<SessionMessage>
             {
+                new() { Role = "user", Content = "普通文字选中测试" },
                 new() { Role = "assistant", Content = "要改，主要同步：\n\n1. `行为`：在 `Terminal` 中执行。" }
             };
             typeof(SessionView).GetMethod("RenderMessages", PrivateInstance)!.Invoke(view, [messages]);
             PumpDispatcher();
+
+            var plainTextBlock = view.GetVisualDescendants().OfType<SelectableTextBlock>().First(tb => tb.Text == "普通文字选中测试");
+            var plainSelColor = (plainTextBlock.SelectionBrush as ISolidColorBrush)?.Color;
+            Assert(plainSelColor == Color.Parse("#BBD6FB"), $"普通文字选中高亮应为 #BBD6FB，实际：{plainSelColor}");
+            Assert(plainTextBlock.SelectionForegroundBrush is null, $"普通文字选中前景色应保持原色，实际：{plainTextBlock.SelectionForegroundBrush}");
+
+            var searchBox = GetControl<TextBox>(view, "SessionSearchTextBox");
+            var boxSelColor = (searchBox.SelectionBrush as ISolidColorBrush)?.Color;
+            Assert(boxSelColor == Color.Parse("#BBD6FB"), $"输入框选中高亮应为 #BBD6FB，实际：{boxSelColor}");
+
+            var messagesScrollViewer = GetControl<ScrollViewer>(view, "MessagesScrollViewer");
+            var vScrollBar = messagesScrollViewer.GetVisualDescendants().OfType<ScrollBar>()
+                .First(sb => sb.Orientation == Avalonia.Layout.Orientation.Vertical);
+            vScrollBar.IsVisible = true;
+            PumpDispatcher();
+            var thumbBorder = vScrollBar.GetVisualDescendants().OfType<Border>().FirstOrDefault(b => b.Name == "ThumbBorder");
+            Assert(thumbBorder is not null, $"自定义滚动条模板应包含 ThumbBorder（IsVisible={vScrollBar.IsVisible}, Visuals={string.Join(",", vScrollBar.GetVisualDescendants().Select(v => v.GetType().Name + "#" + (v as Control)?.Name))}）。");
+            Assert((thumbBorder!.Background as ISolidColorBrush)?.Color == Color.Parse("#CDD7E4"),
+                   $"滚动条滑块颜色应为 #CDD7E4，实际：{thumbBorder.Background}");
+            var track = vScrollBar.GetVisualDescendants().OfType<Track>().Single();
+            Assert(track.IsDirectionReversed, "垂直滚动条 Track 应启用 IsDirectionReversed。");
 
             var textBlocks = view.GetVisualDescendants().OfType<CTextBlock>().ToList();
             Assert(textBlocks.Count > 0, "Avalonia Markdown 应渲染出 CTextBlock。");
