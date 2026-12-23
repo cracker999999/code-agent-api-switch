@@ -97,6 +97,7 @@ internal static class Program
             SessionFileSizeSwitchesToMbAt1000Kb();
             SessionGroupSummaryCountsMatchedFilesOnce();
             ProviderDragControllerHandlesVirtualizedList();
+            MarkdownLinkCommandValidatesTargets();
             MarkdownRenderingMatchesCommonMark();
 #if !AVALONIA
             SessionDetailsScrollWithinLongMessages();
@@ -851,6 +852,17 @@ internal static class Program
             window.Close();
         }
 #endif
+    }
+
+    private static void MarkdownLinkCommandValidatesTargets()
+    {
+        var command = new MarkdownLinkCommand(_ => { });
+        var localPath = Path.Combine(Path.GetTempPath(), "research notes.md");
+        Assert(command.CanExecute("https://example.com"), "Markdown 网页链接应继续可点击。");
+        Assert(command.CanExecute(localPath), "绝对本地文件链接应可点击。");
+        Assert(command.CanExecute($"{localPath}:1"), "带行号的绝对本地文件链接应可点击。");
+        Assert(!command.CanExecute("notes.md"), "相对路径不应作为本地文件链接执行。");
+        Assert(!command.CanExecute("javascript:alert(1)"), "自定义协议不应作为 Markdown 链接执行。");
     }
 
     private static void ProviderDragControllerHandlesVirtualizedList()
