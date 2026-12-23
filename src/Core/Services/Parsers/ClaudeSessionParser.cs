@@ -216,6 +216,12 @@ public class ClaudeSessionParser : BaseSessionParser, ISessionParser
 
     private static IEnumerable<SessionMessage> ExtractMessages(JsonElement root)
     {
+        if (TryExtractTaskReminder(root, out var planMessage))
+        {
+            yield return planMessage;
+            yield break;
+        }
+
         var messageRoot = SelectMessageRoot(root);
         if (!JsonFieldExtractor.TryGetProperty(messageRoot, "content", out var content) ||
             content.ValueKind != JsonValueKind.Array ||
@@ -290,6 +296,53 @@ public class ClaudeSessionParser : BaseSessionParser, ISessionParser
                 Role = NormalizeRole(role), Content = text, ImageDataUrls = images, Timestamp = timestamp
             } : null;
         }
+    }
+
+    // Claude 用 attachment.task_reminder 保存计划快照：subject 是步骤名，activeForm 是当前进行中的标题。
+    private static bool TryExtractTaskReminder(JsonElement root, out SessionMessage message)
+    {
+        message = new SessionMessage();
+        if (!TryGetObject(root, "attachment", out var attachment) ||
+            !JsonFieldExtractor.TryGetString(attachment, "type", out var type) ||
+            !string.Equals(type, "task_reminder", StringComparison.OrdinalIgnoreCase) ||
+            !JsonFieldExtractor.TryGetProperty(attachment, "content", out var tasks) ||
+            tasks.ValueKind != JsonValueKind.Array || tasks.GetArrayLength() == 0)
+        {
+            return false;
+        }
+
+        var steps = new List<SessionPlanStep>();
+        string? title = null;
+        foreach (var task in tasks.EnumerateArray())
+        {
+            if (!JsonFieldExtractor.TryGetString(task, "subject", out var subject) ||
+                !JsonFieldExtractor.TryGetString(task, "status", out var status))
+            {
+                return false;
+            }
+
+            status = status.ToLowerInvariant();
+            if (status is not ("pending" or "in_progress" or "completed"))
+            {
+                return false;
+            }
+
+            steps.Add(new SessionPlanStep(subject, status));
+            if (title is null && status == "in_progress" &&
+                JsonFieldExtractor.TryGetString(task, "activeForm", out var activeForm))
+            {
+                title = activeForm;
+            }
+        }
+
+        message = new SessionMessage
+        {
+            Role = "assistant",
+            PlanTitle = title,
+            Plan = steps,
+            Timestamp = FindDateTimeMultiple(root, "timestamp", "created_at", "createdAt")
+        };
+        return true;
     }
 
     /// <summary>

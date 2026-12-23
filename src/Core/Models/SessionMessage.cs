@@ -12,6 +12,8 @@ public class SessionMessage
 
     public List<string> ImageDataUrls { get; set; } = new();
 
+    public string? PlanTitle { get; set; }
+
     public List<SessionPlanStep>? Plan { get; set; }
 
     public DateTime? Timestamp { get; set; }

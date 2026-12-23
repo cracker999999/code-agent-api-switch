@@ -13,6 +13,7 @@ namespace APISwitch.Services;
 public static class SessionMessageViewBuilder
 {
     private const string TimestampFormat = "yyyy/M/d HH:mm:ss";
+    private const int LongContentLength = 8_192;
     private static readonly MarkdownPipeline MarkdownPipeline = new MarkdownPipelineBuilder()
         .DisableHtml()
         .UsePipeTables()
@@ -64,7 +65,7 @@ public static class SessionMessageViewBuilder
         {
             return new PlanMessageView
             {
-                Title = "Updated Plan",
+                Title = string.IsNullOrWhiteSpace(message.PlanTitle) ? "Updated Plan" : message.PlanTitle,
                 Content = message.Content,
                 TimestampText = timestampText,
                 Steps = message.Plan
@@ -196,9 +197,10 @@ public static class SessionMessageViewBuilder
 
     private static BubbleMessageView NewBubble(SessionMessage message, string timestampText, bool isUser)
     {
-        // Claude API 错误可能回显整个请求。先限制首行长度，避免 Markdown 解析和控件排版处理整份日志。
+        // 超长 assistant 回复或 Claude API 错误可能回显整份日志。先限制首行长度，避免滚动到该条时同步排版整份内容。
         var content = message.Content;
-        var summarize = message.IsClaudeApiError && content.Length > 8_192;
+        var summarize = content.Length > LongContentLength &&
+                        (message.IsClaudeApiError || string.Equals(message.Role, "assistant", StringComparison.OrdinalIgnoreCase));
         if (summarize)
         {
             const int limit = 256;

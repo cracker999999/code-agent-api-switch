@@ -80,6 +80,7 @@ internal static class Program
             ChunkedReadsPreserveLines();
             ParsersAndScansHonorCancellation();
             PlanCardsPreserveStepStates();
+            ClaudeTaskRemindersRenderAsPlans();
             ClaudeToolCallsStayPaired();
             ClaudePowerShellCallsRenderLineBreaks();
             ClaudeHeadersApplyToScanAndDetails();
@@ -293,6 +294,19 @@ internal static class Program
                "空计划应正常显示，后续计划不得覆盖之前的步骤。");
     }
 
+    private static void ClaudeTaskRemindersRenderAsPlans()
+    {
+        var messages = LoadTestMessages(new ClaudeSessionParser(), """
+            {"type":"attachment","timestamp":"2026-12-23T08:34:51.174Z","attachment":{"type":"task_reminder","content":[{"id":"1","subject":"P3-T1｜内容数据扩展","activeForm":"扩展六区 120 关与 8 种敌人行为数据","status":"in_progress"},{"id":"2","subject":"P3-T2｜魂契与构筑补齐","activeForm":"实现并配置全部 24 种魂契","status":"pending"},{"id":"3","subject":"P3-T3｜五区域美术批量生产","activeForm":"批量生成五区域美术资源","status":"completed"}]}}
+            """);
+        var plan = SessionMessageViewBuilder.Build("claude", messages).Single() as PlanMessageView;
+        Assert(messages.Count == 1 && plan is not null &&
+               plan.Title == "扩展六区 120 关与 8 种敌人行为数据" &&
+               plan.Steps.Select(step => step.Step).SequenceEqual(new[] { "P3-T1｜内容数据扩展", "P3-T2｜魂契与构筑补齐", "P3-T3｜五区域美术批量生产" }) &&
+               plan.Steps.Select(step => step.Marker).SequenceEqual(new[] { "▶", "○", "✓" }),
+               "Claude task_reminder 应渲染为保留当前任务标题和各步骤状态的计划卡片。");
+    }
+
     private static void ClaudeToolCallsStayPaired()
     {
         var timestamp = new DateTime(2026, 12, 5, 14, 15, 0, DateTimeKind.Utc).ToLocalTime();
@@ -442,7 +456,7 @@ internal static class Program
 
         var content = "API Error: 500 **失败**\r\n请求正文：" + new string('x', 900_000);
         var singleLine = new string('a', 255) + "🚀" + new string('b', 8_192);
-        var ordinary = "API Error: 500 **示例**\n" + new string('x', 8_192);
+        var ordinary = "API Error: 500 **示例**\n" + new string('x', 8_000);
         var messages = LoadTestMessages(new ClaudeSessionParser(), string.Join('\n',
             Record(content, true), Record(singleLine, true), Record("API Error: 503\n重试", true), Record(ordinary, false)));
         var views = SessionMessageViewBuilder.Build("claude", messages).Cast<BubbleMessageView>().ToArray();
@@ -453,6 +467,12 @@ internal static class Program
         Assert(views[2].Content == "API Error: 503\n重试" && views[2].FullContent is null &&
                views[3].Content == ordinary && views[3].IsMarkdown && views[3].FullContent is null,
                "短错误和包含错误示例的普通长回复应保留原有显示方式。");
+
+        var codexContent = "[Tool result for Grep]\n" + new string('x', 32_000);
+        var codexView = (BubbleMessageView)SessionMessageViewBuilder.Build("codex",
+            [new() { Role = "assistant", Content = codexContent }]).Single();
+        Assert(codexView.Content == "[Tool result for Grep]…" && codexView.FullContent == codexContent && !codexView.IsMarkdown,
+               "超长 Codex/Claude assistant 回复应只显示首行，并保留完整正文供复制。");
     }
 
     private static void CodexToolCallsStayPaired()
