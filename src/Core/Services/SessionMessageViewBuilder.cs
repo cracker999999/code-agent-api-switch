@@ -44,6 +44,12 @@ public static class SessionMessageViewBuilder
             if (message.ToolName is not null)
             {
                 pairs.TryGetValue(message, out var result);
+                // 任务卡片已展示这次变更，只省略能唯一配对的纯文字工具组。
+                if (result is { IsRepresentedInPlan: true, ImageDataUrls.Count: 0 })
+                {
+                    continue;
+                }
+
                 views.Add(NewToolGroup(message, result, providerId));
             }
             else

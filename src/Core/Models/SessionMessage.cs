@@ -10,6 +10,8 @@ public class SessionMessage
 
     internal bool IsClaudeApiError { get; set; }
 
+    internal bool IsRepresentedInPlan { get; set; }
+
     public List<string> ImageDataUrls { get; set; } = new();
 
     public string? PlanTitle { get; set; }

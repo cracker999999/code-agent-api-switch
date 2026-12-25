@@ -164,6 +164,10 @@ WPF 与 Avalonia SHALL 将 Claude Code 和 Codex 的普通工具调用及对应�
 - **WHEN** 调用或结果缺少 ID、没有对应记录，或同一 ID 出现多个调用或多个结果
 - **THEN** 不按名称、时间或相邻位置猜测配对，保留各条记录；无法匹配的调用显示“未找到对应结果”
 
+#### Scenario: Claude Code 任务卡片去重
+- **WHEN** `TaskCreate` 或 `TaskUpdate` 的结果已体现在计划卡片中，且调用与结果唯一配对、结果不含图片
+- **THEN** 只显示卡片，不重复显示调用和结果的文字工具组；失败或未生成卡片的调用仍按原规则显示
+
 #### Scenario: Claude Code PowerShell 调用换行
 - **WHEN** 展开 Claude Code 的 PowerShell 工具组
 - **THEN** 调用参数中的 JSON 换行转义 `\n` 和 `\r\n` 显示为实际换行，保留空行、缩进和转义的反斜杠，结果原文不变

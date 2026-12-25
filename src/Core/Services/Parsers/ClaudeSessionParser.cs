@@ -125,6 +125,9 @@ public class ClaudeSessionParser : BaseSessionParser, ISessionParser
     public List<SessionMessage> LoadMessages(string filePath, CancellationToken cancellationToken = default)
     {
         var messages = new List<SessionMessage>();
+        var calls = new Dictionary<string, TaskCall>();
+        var tasks = new List<PlanTask>();
+        DateTime? pendingPlanTime = null;
 
         try
         {
@@ -137,15 +140,37 @@ public class ClaudeSessionParser : BaseSessionParser, ISessionParser
 
                 using var document = JsonDocument.Parse(line);
                 var root = document.RootElement;
+                // 完整快照优先，也作为后续增量更新的起点。
+                if (TryReadTaskReminder(root, out var reminder))
+                {
+                    tasks = reminder;
+                    pendingPlanTime = null;
+                    messages.Add(BuildPlan(tasks, FindDateTimeMultiple(root, "timestamp", "created_at", "createdAt")));
+                    continue;
+                }
+
                 // 只认记录顶层的错误标记，工具参数或普通回复中也可能包含同名字段。
                 var isApiError = JsonFieldExtractor.TryGetProperty(root, "isApiErrorMessage", out var flag) &&
                                  flag.ValueKind == JsonValueKind.True;
 
-                foreach (var message in ExtractMessages(root))
+                foreach (var message in ExtractMessages(root, calls))
                 {
                     if (IsStandaloneLocalCommandStdout(message))
                     {
                         continue;
+                    }
+
+                    // 并行任务的结果会乱序返回，连续的成功结果只展示一张完整卡片。
+                    if (message.Role == "tool" && message.ToolCallId is { } callId &&
+                        calls.Remove(callId, out var call) && !message.IsToolError &&
+                        ApplyTaskResult(root, call, tasks))
+                    {
+                        message.IsRepresentedInPlan = true;
+                        pendingPlanTime = message.Timestamp;
+                    }
+                    else
+                    {
+                        FlushPlan();
                     }
 
                     message.IsClaudeApiError = isApiError && message.Role == "assistant" && message.ToolName is null;
@@ -159,7 +184,17 @@ public class ClaudeSessionParser : BaseSessionParser, ISessionParser
             return new List<SessionMessage>();
         }
 
+        FlushPlan();
         return messages;
+
+        void FlushPlan()
+        {
+            if (pendingPlanTime.HasValue)
+            {
+                messages.Add(BuildPlan(tasks, pendingPlanTime));
+                pendingPlanTime = null;
+            }
+        }
     }
 
     // 将独立的本地斜杠命令标签块格式化为 "/<command> <args>"，保留带正文、图片或其他角色的正常消息。
@@ -214,14 +249,8 @@ public class ClaudeSessionParser : BaseSessionParser, ISessionParser
                trimmed.IndexOf(closeTag, StringComparison.Ordinal) == trimmed.Length - closeTag.Length;
     }
 
-    private static IEnumerable<SessionMessage> ExtractMessages(JsonElement root)
+    private static IEnumerable<SessionMessage> ExtractMessages(JsonElement root, Dictionary<string, TaskCall> calls)
     {
-        if (TryExtractTaskReminder(root, out var planMessage))
-        {
-            yield return planMessage;
-            yield break;
-        }
-
         var messageRoot = SelectMessageRoot(root);
         if (!JsonFieldExtractor.TryGetProperty(messageRoot, "content", out var content) ||
             content.ValueKind != JsonValueKind.Array ||
@@ -269,6 +298,12 @@ public class ClaudeSessionParser : BaseSessionParser, ISessionParser
             {
                 toolMessage.ToolName = JsonFieldExtractor.TryGetString(item, "name", out var name) ? name : "unknown";
                 toolMessage.Content = JsonFieldExtractor.TryGetProperty(item, "input", out var input) ? input.ToString() : string.Empty;
+                if (toolMessage.ToolCallId is { } callId && name is "TaskCreate" or "TaskUpdate")
+                {
+                    JsonFieldExtractor.TryGetString(input, "activeForm", out var activeForm);
+                    JsonFieldExtractor.TryGetString(input, "taskId", out var taskId);
+                    calls[callId] = new TaskCall(name, taskId, activeForm);
+                }
             }
             else
             {
@@ -298,10 +333,60 @@ public class ClaudeSessionParser : BaseSessionParser, ISessionParser
         }
     }
 
-    // Claude 用 attachment.task_reminder 保存计划快照：subject 是步骤名，activeForm 是当前进行中的标题。
-    private static bool TryExtractTaskReminder(JsonElement root, out SessionMessage message)
+    private sealed record TaskCall(string Name, string TaskId, string ActiveForm);
+    private sealed record PlanTask(string Id, SessionPlanStep Step, string ActiveForm);
+
+    private static bool ApplyTaskResult(JsonElement root, TaskCall call, List<PlanTask> tasks)
     {
-        message = new SessionMessage();
+        if (!TryGetObject(root, "toolUseResult", out var result) ||
+            (JsonFieldExtractor.TryGetProperty(result, "success", out var success) && success.ValueKind != JsonValueKind.True))
+        {
+            return false;
+        }
+
+        // TaskCreate 成功时才分配任务 ID，不能从调用顺序推断。
+        if (call.Name == "TaskCreate")
+        {
+            if (!TryGetObject(result, "task", out var task) ||
+                !JsonFieldExtractor.TryGetString(task, "id", out var id) ||
+                !JsonFieldExtractor.TryGetString(task, "subject", out var subject) ||
+                tasks.Any(item => item.Id == id))
+            {
+                return false;
+            }
+
+            tasks.Add(new PlanTask(id, new SessionPlanStep(subject, "pending"), call.ActiveForm));
+            return true;
+        }
+
+        if (success.ValueKind != JsonValueKind.True ||
+            !JsonFieldExtractor.TryGetString(result, "taskId", out var taskId) || taskId != call.TaskId ||
+            !TryGetObject(result, "statusChange", out var change) ||
+            !JsonFieldExtractor.TryGetString(change, "to", out var status) ||
+            status is not ("pending" or "in_progress" or "completed"))
+        {
+            return false;
+        }
+
+        var index = tasks.FindIndex(task => task.Id == taskId);
+        if (index < 0 || tasks[index].Step.Status == status)
+        {
+            return false;
+        }
+
+        var current = tasks[index];
+        tasks[index] = current with
+        {
+            Step = current.Step with { Status = status },
+            ActiveForm = FirstNonEmpty(call.ActiveForm, current.ActiveForm)
+        };
+        return true;
+    }
+
+    // Claude 用 attachment.task_reminder 保存计划快照：subject 是步骤名，activeForm 是当前进行中的标题。
+    private static bool TryReadTaskReminder(JsonElement root, out List<PlanTask> reminder)
+    {
+        reminder = [];
         if (!TryGetObject(root, "attachment", out var attachment) ||
             !JsonFieldExtractor.TryGetString(attachment, "type", out var type) ||
             !string.Equals(type, "task_reminder", StringComparison.OrdinalIgnoreCase) ||
@@ -311,8 +396,6 @@ public class ClaudeSessionParser : BaseSessionParser, ISessionParser
             return false;
         }
 
-        var steps = new List<SessionPlanStep>();
-        string? title = null;
         foreach (var task in tasks.EnumerateArray())
         {
             if (!JsonFieldExtractor.TryGetString(task, "subject", out var subject) ||
@@ -327,23 +410,21 @@ public class ClaudeSessionParser : BaseSessionParser, ISessionParser
                 return false;
             }
 
-            steps.Add(new SessionPlanStep(subject, status));
-            if (title is null && status == "in_progress" &&
-                JsonFieldExtractor.TryGetString(task, "activeForm", out var activeForm))
-            {
-                title = activeForm;
-            }
+            JsonFieldExtractor.TryGetString(task, "id", out var id);
+            JsonFieldExtractor.TryGetString(task, "activeForm", out var activeForm);
+            reminder.Add(new PlanTask(id, new SessionPlanStep(subject, status), activeForm));
         }
 
-        message = new SessionMessage
-        {
-            Role = "assistant",
-            PlanTitle = title,
-            Plan = steps,
-            Timestamp = FindDateTimeMultiple(root, "timestamp", "created_at", "createdAt")
-        };
         return true;
     }
+
+    private static SessionMessage BuildPlan(List<PlanTask> tasks, DateTime? timestamp) => new()
+    {
+        Role = "assistant",
+        PlanTitle = tasks.FirstOrDefault(task => task.Step.IsInProgress && !string.IsNullOrWhiteSpace(task.ActiveForm))?.ActiveForm,
+        Plan = tasks.Select(task => task.Step).ToList(),
+        Timestamp = timestamp
+    };
 
     /// <summary>
     /// 提取 Claude 消息

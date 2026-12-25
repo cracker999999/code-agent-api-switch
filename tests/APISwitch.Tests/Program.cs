@@ -81,6 +81,7 @@ internal static class Program
             ParsersAndScansHonorCancellation();
             PlanCardsPreserveStepStates();
             ClaudeTaskRemindersRenderAsPlans();
+            ClaudeTaskResultsRebuildPlans();
             ClaudeToolCallsStayPaired();
             ClaudePowerShellCallsRenderLineBreaks();
             ClaudeHeadersApplyToScanAndDetails();
@@ -306,6 +307,42 @@ internal static class Program
                plan.Steps.Select(step => step.Step).SequenceEqual(new[] { "P3-T1｜内容数据扩展", "P3-T2｜魂契与构筑补齐", "P3-T3｜五区域美术批量生产" }) &&
                plan.Steps.Select(step => step.Marker).SequenceEqual(new[] { "▶", "○", "✓" }),
                "Claude task_reminder 应渲染为保留当前任务标题和各步骤状态的计划卡片。");
+    }
+
+    private static void ClaudeTaskResultsRebuildPlans()
+    {
+        var messages = LoadTestMessages(new ClaudeSessionParser(), """
+            {"attachment":{"type":"task_reminder","content":[]}}
+            {"role":"assistant","content":[{"type":"tool_use","id":"a","name":"TaskCreate","input":{"subject":"准备","activeForm":"正在准备"}},{"type":"tool_use","id":"b","name":"TaskCreate","input":{"subject":"检查","activeForm":"正在检查"}}]}
+            {"role":"user","content":[{"type":"tool_result","tool_use_id":"a"}],"toolUseResult":{"task":{"id":"1","subject":"准备"}}}
+            {"role":"user","content":[{"type":"tool_result","tool_use_id":"b"}],"toolUseResult":{"task":{"id":"2","subject":"检查"}}}
+            {"role":"assistant","content":[{"type":"tool_use","id":"c","name":"TaskUpdate","input":{"taskId":"1","status":"completed"}},{"type":"tool_use","id":"d","name":"TaskUpdate","input":{"taskId":"2","status":"in_progress"}}]}
+            {"role":"user","content":[{"type":"tool_result","tool_use_id":"d"}],"toolUseResult":{"success":true,"taskId":"2","statusChange":{"to":"in_progress"}}}
+            {"role":"user","content":[{"type":"tool_result","tool_use_id":"c"}],"toolUseResult":{"success":true,"taskId":"1","statusChange":{"to":"completed"}}}
+            {"role":"assistant","content":[{"type":"tool_use","id":"e","name":"TaskUpdate","input":{"taskId":"2","status":"completed"}}]}
+            {"role":"user","content":[{"type":"tool_result","tool_use_id":"e","is_error":true,"content":"失败"}],"toolUseResult":{"success":false,"taskId":"2","statusChange":{"to":"completed"}}}
+            """);
+        var views = SessionMessageViewBuilder.Build("claude", messages);
+        var plans = views.OfType<PlanMessageView>().ToArray();
+        Assert(plans.Length == 2 && plans[0].Steps.Select(step => step.Step).SequenceEqual(new[] { "准备", "检查" }) &&
+               plans[0].Steps.All(step => step.Status == "pending") && plans[1].Title == "正在检查" &&
+               plans[1].Steps.Select(step => step.Marker).SequenceEqual(new[] { "✓", "▶" }),
+               "缺少任务快照时，连续的成功结果应合并为一张卡片，乱序更新按任务 ID 生效，历史状态不变。");
+        Assert(views.Count == 3 && views[^1] is CollapsedMessageView { Title: "工具 · TaskUpdate" } &&
+               views[^1].Content.Contains("失败"),
+               "已生成卡片的任务调用和结果不重复显示，失败的任务更新仍保留工具组。");
+
+        messages = LoadTestMessages(new ClaudeSessionParser(), """
+            {"role":"assistant","content":[{"type":"tool_use","id":"a","name":"TaskCreate","input":{"subject":"准备"}}]}
+            {"role":"user","content":[{"type":"tool_result","tool_use_id":"a"}],"toolUseResult":{"task":{"id":"1","subject":"准备"}}}
+            {"attachment":{"type":"task_reminder","content":[{"id":"1","subject":"准备","status":"completed"},{"id":"2","subject":"检查","activeForm":"正在检查","status":"pending"}]}}
+            {"role":"assistant","content":[{"type":"tool_use","id":"b","name":"TaskUpdate","input":{"taskId":"2","status":"in_progress"}}]}
+            {"role":"user","content":[{"type":"tool_result","tool_use_id":"b"}],"toolUseResult":{"success":true,"taskId":"2","statusChange":{"to":"in_progress"}}}
+            """);
+        plans = SessionMessageViewBuilder.Build("claude", messages).Cast<PlanMessageView>().ToArray();
+        Assert(plans.Length == 2 && plans[0].Steps.Select(step => step.Marker).SequenceEqual(new[] { "✓", "○" }) &&
+               plans[1].Title == "正在检查" && plans[1].Steps.Select(step => step.Marker).SequenceEqual(new[] { "✓", "▶" }),
+               "紧随结果的完整快照应取代推算卡片，文件末尾的更新应在该快照上继续生效。");
     }
 
     private static void ClaudeToolCallsStayPaired()

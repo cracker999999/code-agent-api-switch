@@ -129,6 +129,11 @@ TBD - created by archiving change session-management. Update Purpose after archi
 - **THEN** 每个工具块形成独立消息；调用保留 `id`、`name` 和 `input`，结果保留 `tool_use_id`、`is_error`、正文和图片，空结果也保留
 - **AND** 普通文字与图片保留原角色及相对顺序，各消息保留所在记录的时间
 
+#### Scenario: 从 Claude 任务工具结果还原计划
+- **WHEN** 加载会话详情时，`TaskCreate` 或 `TaskUpdate` 返回成功的结构化结果
+- **THEN** 按调用 ID 关联工具结果，按任务 ID 记录任务名称和状态，连续的成功结果合并为一张计划卡片，保留原工具记录和历史卡片
+- **AND** 紧随结果的非空 `task_reminder` 快照优先显示，后续状态更新以该快照为准；失败或无法匹配的结果不改变计划
+
 #### Scenario: 跳过 isMeta 条目
 - **WHEN** 遇到 `isMeta=true` 的条目
 - **THEN** 跳过该条目，不作为消息处理
